@@ -73,7 +73,6 @@ export function normalizeInfoData(raw) {
     rgbww: raw.rgbww,
     connection: raw.connection,
     mqtt: raw.mqtt,
-    homeassistant: raw.homeassistant,
   };
 }
 

@@ -24,7 +24,7 @@ export function createDemoController() {
     color: { color_mode: 3, outputmode: 3, hsv: { model: 1, red: 0, yellow: 0, green: 0, cyan: 0, blue: 0, magenta: 0 }, brightness: { red: 100, green: 100, blue: 100, ww: 100, cw: 100 }, colortemp: { ww: 2700, cw: 6500 }, startup: { mode: "LAST", color: null }, startup_color: "last" },
     network: {
       connection: { ip: "192.0.2.10", netmask: "255.255.255.0", gateway: "192.0.2.1", dhcp: true },
-      mqtt: { enabled: false, server: "mqtt.example", port: 1883, username: "", password: "", topic_base: "home/", homeassistant: { enable: false, discovery_prefix: "homeassistant", node_id: "" } },
+      mqtt: { enabled: false, server: "mqtt.example", port: 1883, username: "", password: "", topic_base: "home/" },
       rsyslog: { enabled: false, host: "", port: 514 },
       telemetry: { statsEnabled: false, logEnabled: false, url: "", user: "", password: "", numReboots: 0 },
       ap: { ssid: "Lightinator Demo", secured: false, password: "" },
