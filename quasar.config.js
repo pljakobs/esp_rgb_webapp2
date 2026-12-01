@@ -55,7 +55,6 @@ export default configure((ctx) => {
     build: {
       vueOptionsAPI: false,
       cssMinify: "esbuild",
-      minify: "esbuild",
       minify: ctx.prod ? "oxc" : false,
       target: {
         browser: ["es2022"],
