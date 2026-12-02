@@ -5,6 +5,7 @@ import { infoDataStore } from "./infoDataStore";
 import { apiService } from "src/services/api";
 import { supportsVirtualLights, lightProfile, validateLightConfiguration } from "src/services/virtualLights";
 import { createCoalescedSender } from "src/services/coalescedSender";
+import { sliderFadeMs } from "./storeConstants";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const unwrap = ({ jsonData, error }) => {
@@ -135,16 +136,18 @@ export const useVirtualLightsStore = defineStore("virtualLights", {
         if (current()) this.colorLoading = false;
       }
     },
-    async sendColor(color) {
+    async sendColor(color, options = {}) {
       const light = this.selectedLight;
       if (!this.enabled || !light || this.loading || this.saving || this.powerSaving) return;
       const controller = { ...useControllersStore().currentController };
       const token = this.loadToken;
-      const body = clone(color);
+      // Short fade ("t", ms) so the light glides between throttled updates.
+      const body = { ...clone(color), t: sliderFadeMs };
       this.error = null;
       // Coalesce rapid slider updates: at most one POST in flight, stale
       // intermediate values are dropped, the latest value is always sent and
-      // the color readback only happens once the drag has settled.
+      // the color readback only happens once the drag has settled. A final
+      // (slider release) value bypasses the throttle window.
       this._colorSender ??= createCoalescedSender(
         async (update, { hasPending }) => {
           try {
@@ -156,7 +159,7 @@ export const useVirtualLightsStore = defineStore("virtualLights", {
         },
         { minIntervalMs: 80 },
       );
-      return this._colorSender.send({ light, controller, token, body });
+      return this._colorSender.send({ light, controller, token, body }, { immediate: options.final === true });
     },
     async setPower(on) {
       const light = this.selectedLight;

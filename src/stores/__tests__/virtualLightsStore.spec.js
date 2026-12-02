@@ -239,7 +239,7 @@ describe("Controller-scoped virtual lights", () => {
     await store.load();
     expect(store.selectedId).toBe("desk");
     await store.sendColor({ raw: [0] });
-    expect(mocks.api.fetchApi).toHaveBeenCalledWith("color?light=3", { ip_address: "192.168.29.69" }, { method: "POST", body: { raw: [0] } });
+    expect(mocks.api.fetchApi).toHaveBeenCalledWith("color?light=3", { ip_address: "192.168.29.69" }, { method: "POST", body: { raw: [0], t: 100 } });
   });
   it("ignores stale responses after switching to a 5.0 controller", async () => {
     let resolveInfo;

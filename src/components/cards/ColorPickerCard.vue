@@ -229,12 +229,14 @@ export default {
       },
     );
 
-    // Handle color changes from any section
-    const handleColorChange = (newColor) => {
+    // Handle color changes from any section. `meta.final` marks the
+    // authoritative slider-release value which bypasses the send throttle.
+    const handleColorChange = (newColor, meta = {}) => {
+      const options = { final: meta?.final === true };
       if (lights.loading) return;
       if (lights.enabled) {
         const payload = newColor.hsv ? { hsv: { ...newColor.hsv, ...(lights.profile.ct && newColor.ct !== undefined ? { ct: newColor.ct } : {}) } } : { raw: newColor.raw };
-        lights.sendColor(payload);
+        lights.sendColor(payload, options);
         return;
       }
       colorValue.value = newColor;
@@ -244,14 +246,14 @@ export default {
         colorStore.change_by = "component";
         if (newColor.ct !== undefined) {
            // We have to add ct to the payload
-           colorStore.updateData("hsv", { ...newColor.hsv, ct: newColor.ct});
+           colorStore.updateData("hsv", { ...newColor.hsv, ct: newColor.ct}, options);
         }else {
           console.warn("handleColorChange: hsv update without ct");
-          colorStore.updateData("hsv", newColor.hsv);
+          colorStore.updateData("hsv", newColor.hsv, options);
         }
       } else if (newColor.raw) {
         colorStore.change_by = "component";
-        colorStore.updateData("raw", newColor.raw);
+        colorStore.updateData("raw", newColor.raw, options);
       }
     };
 

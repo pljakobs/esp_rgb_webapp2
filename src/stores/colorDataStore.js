@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { storeStatus } from "./storeConstants";
+import { storeStatus, sliderFadeMs } from "./storeConstants";
 import { useControllersStore } from "./controllersStore";
 import useWebSocket from "src/services/websocket.js";
 import { apiService } from "src/services/api.js";
@@ -27,7 +27,13 @@ const mergeColorPayload = (previous, next) => {
 const colorUpdateSender = createCoalescedSender(
   async (payload) => {
     try {
-      const { jsonData, error } = await apiService.postColorData(payload);
+      // Send as a short fade ("t", ms) instead of an instantaneous step so
+      // the light glides between throttled slider updates; the firmware's
+      // default "single" queue policy makes each fade supersede the previous.
+      const { jsonData, error } = await apiService.postColorData({
+        ...payload,
+        t: sliderFadeMs,
+      });
       if (error) {
         throw error;
       }
@@ -38,6 +44,11 @@ const colorUpdateSender = createCoalescedSender(
   },
   { minIntervalMs: 80, merge: mergeColorPayload },
 );
+
+// Ignore device color echoes for this long after the last send activity:
+// they report already-superseded values and would otherwise yank the
+// slider thumb (and the light) backwards during/right after a drag.
+const echoSuppressMs = 400;
 
 export const useColorDataStore = defineStore("colorDataStore", {
   state: () => ({
@@ -76,6 +87,17 @@ export const useColorDataStore = defineStore("colorDataStore", {
         const ws = useWebSocket();
 
         ws.onNotification("color_event", (params) => {
+          // Suppress echoes while we are actively sending slider updates
+          // (and briefly after, to cover in-flight echoes): the device lags
+          // behind the pointer and its echoes would overwrite the store with
+          // stale values, making the thumb jitter under the user's finger.
+          if (
+            colorUpdateSender.busy ||
+            Date.now() - colorUpdateSender.lastActivityAt < echoSuppressMs
+          ) {
+            console.log("ignoring color_event echo during slider interaction");
+            return;
+          }
           this.change_by = "websocket";
           console.log("params: ", params);
           console.log("existing color data: ", this);
@@ -108,7 +130,7 @@ export const useColorDataStore = defineStore("colorDataStore", {
         this.websocketSubscribed = true;
       }
     },
-    async updateData(field, value) {
+    async updateData(field, value, options = {}) {
       console.log("updatData called, change by: ", this.change_by, field);
       if (this.change_by != "websocket" && this.change_by != "load") {
         const controllers = useControllersStore();
@@ -159,8 +181,11 @@ export const useColorDataStore = defineStore("colorDataStore", {
           );
           console.log("store updateData for hsv, before api call: ", this);
           // Coalesced + throttled: intermediate slider values are replaced
-          // by newer ones; only the latest is sent, max one request in flight.
-          await colorUpdateSender.send(payload);
+          // by newer ones; only the latest is sent, max one request in
+          // flight. A final (slider release) value bypasses the throttle.
+          await colorUpdateSender.send(payload, {
+            immediate: options.final === true,
+          });
           console.log("store updateData for hsv, after api call: ", this);
         } catch (error) {
           console.error("Error in updateData method:", error);
