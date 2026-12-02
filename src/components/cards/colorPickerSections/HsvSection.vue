@@ -9,6 +9,7 @@
         no-footer
         class="scaled-color"
         @update:model-value="updateColor"
+        @change="(value) => updateColor(value, true)"
       />
       <LightControlSlider
         :model-value="brightness"
@@ -18,6 +19,7 @@
         :max="100"
         :step="0.1"
         @update:model-value="updateBrightness"
+        @change="(value) => updateBrightness(value, true)"
       >
         <template #action>
           <q-toggle
@@ -40,6 +42,7 @@
         :max="maxCt"
         temperature
         @update:model-value="updateTemperature"
+        @change="(value) => updateTemperature(value, true)"
       />
     </q-card-section>
 
@@ -158,13 +161,18 @@ export default {
       { immediate: true, deep: true },
     );
 
-    // Helper to emit updates
-    const emitUpdate = () => {
-      // Only emit if not updating from props and not from websocket
-      if (!updatingFromProps.value && colorStore.change_by !== "websocket") {
+    // Helper to emit updates. `final` marks the authoritative release value
+    // (q-color/q-slider "change" event): it must never be swallowed by the
+    // updatingFromProps / websocket-echo suppression, otherwise the light
+    // ends on the last sampled value instead of where the slider was left.
+    const emitUpdate = (final = false) => {
+      if (
+        final ||
+        (!updatingFromProps.value && colorStore.change_by !== "websocket")
+      ) {
         try {
           if (props.profile?.channels.length === 1 && Array.isArray(props.modelValue.raw)) {
-            emit("update:modelValue", { raw: [Math.round(brightness.value * 1023 / 100)] });
+            emit("update:modelValue", { raw: [Math.round(brightness.value * 1023 / 100)] }, { final });
             return;
           }
           const hsv = props.profile && !props.profile.rgb
@@ -179,30 +187,30 @@ export default {
           };
 
           // Emit the new color value include ct
-          emit("update:modelValue", { hsv: roundedHsv, ct: ct.value });
+          emit("update:modelValue", { hsv: roundedHsv, ct: ct.value }, { final });
         } catch (error) {
           console.log("Error in color/ct watcher:", error);
         }
       }
     };
 
-    const updateColor = (value) => {
+    const updateColor = (value, final = false) => {
       internalColor.value = value;
       currentHsv.value = rgbToHsv(hexToRgb(value));
       brightness.value = currentHsv.value.v;
-      emitUpdate();
+      emitUpdate(final);
     };
-    const updateBrightness = (value) => {
+    const updateBrightness = (value, final = false) => {
       brightness.value = value;
       if (!props.profile || props.profile.rgb) {
         currentHsv.value = { ...currentHsv.value, v: value };
         internalColor.value = rgbToHex(hsvToRgb(currentHsv.value));
       }
-      emitUpdate();
+      emitUpdate(final);
     };
-    const updateTemperature = (value) => {
+    const updateTemperature = (value, final = false) => {
       ct.value = value;
-      emitUpdate();
+      emitUpdate(final);
     };
 
     const onAddPreset = () => {

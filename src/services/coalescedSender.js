@@ -24,6 +24,8 @@ export function createCoalescedSender(sendFn, options = {}) {
   let inFlight = false;
   let timer = null;
   let lastSentAt = 0;
+  let lastActivityAt = 0;
+  let urgent = false; // next dispatch skips the throttle window (release send)
   let waiters = [];
 
   const settleWaiters = () => {
@@ -36,7 +38,7 @@ export function createCoalescedSender(sendFn, options = {}) {
     timer = null;
     if (inFlight || !pending) return;
 
-    const waitMs = lastSentAt + minIntervalMs - Date.now();
+    const waitMs = urgent ? 0 : lastSentAt + minIntervalMs - Date.now();
     if (waitMs > 0) {
       timer = setTimeout(dispatch, waitMs);
       return;
@@ -45,7 +47,9 @@ export function createCoalescedSender(sendFn, options = {}) {
     const { payload } = pending;
     pending = null;
     inFlight = true;
+    urgent = false;
     lastSentAt = Date.now();
+    lastActivityAt = lastSentAt;
 
     try {
       await sendFn(payload, { hasPending: () => pending !== null });
@@ -53,6 +57,7 @@ export function createCoalescedSender(sendFn, options = {}) {
       console.error("coalescedSender: send failed", error);
     } finally {
       inFlight = false;
+      lastActivityAt = Date.now();
       if (pending) {
         dispatch();
       } else {
@@ -66,11 +71,25 @@ export function createCoalescedSender(sendFn, options = {}) {
      * Queue a payload for sending. Returns a promise that resolves once the
      * sender has drained, i.e. this payload (or a newer one superseding it)
      * has been transmitted.
+     *
+     * `immediate: true` marks an authoritative end-of-interaction value
+     * (e.g. slider release): it supersedes any pending intermediate and
+     * bypasses the throttle window, but still respects the one-in-flight
+     * rule (it is sent as soon as the current request, if any, completes).
      */
-    send(payload) {
+    send(payload, { immediate = false } = {}) {
       pending = pending
         ? { payload: merge(pending.payload, payload) }
         : { payload };
+      lastActivityAt = Date.now();
+
+      if (immediate) {
+        urgent = true;
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      }
 
       const done = new Promise((resolve) => waiters.push(resolve));
       if (!inFlight && !timer) {
@@ -82,6 +101,11 @@ export function createCoalescedSender(sendFn, options = {}) {
     /** True while a payload is queued or a request is in flight. */
     get busy() {
       return inFlight || pending !== null;
+    },
+
+    /** Timestamp of the most recent queue/send/completion activity. */
+    get lastActivityAt() {
+      return lastActivityAt;
     },
   };
 }

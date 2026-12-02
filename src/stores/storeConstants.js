@@ -43,3 +43,9 @@ export const storeStatus = {
 export const maxRetries = 3; // Maximum number of retries
 export const retryDelay = 500; // Delay for the first retry in milliseconds
 export const requestTimeout = 6000;
+// Fade time (firmware "t" parameter, milliseconds) attached to interactive
+// slider color updates. Roughly matches the ~80ms coalesced send cadence so
+// the light glides between throttled updates (several steps on the firmware
+// fade raster) instead of visibly stepping; with the firmware's default
+// "single" queue policy each new fade supersedes the previous one.
+export const sliderFadeMs = 100;
