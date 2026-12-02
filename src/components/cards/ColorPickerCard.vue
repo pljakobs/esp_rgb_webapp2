@@ -185,13 +185,18 @@ export default {
           colorValue.value = JSON.parse(JSON.stringify(newValue));
           return;
         }
+        // Forward BOTH representations: /color (and reconciliation
+        // readbacks) delivers hsv and raw together; forwarding only hsv
+        // would leave RawSection's sliders stale and make the next raw edit
+        // send outdated values for the untouched channels.
+        const next = {};
         if (newValue.hsv) {
-          colorValue.value = { hsv: { ...newValue.hsv } };
-        } else if (newValue.raw) {
-          colorValue.value = { raw: Array.isArray(newValue.raw) ? [...newValue.raw] : { ...newValue.raw } };
-        } else {
-          colorValue.value = {};
+          next.hsv = { ...newValue.hsv };
         }
+        if (newValue.raw) {
+          next.raw = Array.isArray(newValue.raw) ? [...newValue.raw] : { ...newValue.raw };
+        }
+        colorValue.value = next;
       },
       { deep: true, immediate: true },
     );
