@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { reactive } from "vue";
 import { useLightPresetsStore } from "../lightPresetsStore";
+import { configDataStore } from "../configDataStore";
 import { apiService } from "src/services/api";
 import { isLightFavorite, presetColor } from "src/services/lightPresets";
 
@@ -145,10 +146,29 @@ describe("Controller-local per-light presets", () => {
 
   it("routes preset application by UUID and freshly resolved index", async () => {
     await store.apply("preset");
+    // No controller-provided default fade: falls back to sliderFadeMs.
     expect(apiService.setColor).toHaveBeenCalledWith(
-      { ...color, cmd: "solid", light: 9, light_id: "uuid" },
+      { ...color, cmd: "fade", t: 100, light: 9, light_id: "uuid" },
       { ip_address: "device" },
     );
+  });
+
+  it("applies presets with the controller's configured default fade time", async () => {
+    configDataStore().data = { color: { default_fade_ms: 700 } };
+    await store.apply("preset");
+    expect(apiService.setColor.mock.calls[0][0]).toMatchObject({
+      cmd: "fade",
+      t: 700,
+    });
+  });
+
+  it("applies presets as an immediate solid step when the default fade is 0", async () => {
+    configDataStore().data = { color: { default_fade_ms: 0 } };
+    await store.apply("preset");
+    expect(apiService.setColor.mock.calls[0][0]).toMatchObject({
+      cmd: "solid",
+    });
+    expect(apiService.setColor.mock.calls[0][0].t).toBeUndefined();
   });
 
   it("applies the latest controller-local preset rather than a stale cached colour", async () => {

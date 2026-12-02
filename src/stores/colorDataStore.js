@@ -1,13 +1,15 @@
 import { defineStore } from "pinia";
 import { storeStatus, sliderFadeMs } from "./storeConstants";
 import { useControllersStore } from "./controllersStore";
+import { configDataStore } from "./configDataStore";
 import useWebSocket from "src/services/websocket.js";
 import { apiService } from "src/services/api.js";
 import { createCoalescedSender } from "src/services/coalescedSender.js";
 
 // Merge rule for coalesced color payloads: partial raw updates (e.g. only
 // { r: … }) accumulate so a quick move across two channel sliders loses
-// neither channel; everything else is replaced by the newest value.
+// neither channel; everything else is replaced by the newest value. The
+// per-payload fade time always follows the newest value.
 const mergeColorPayload = (previous, next) => {
   if (
     previous?.raw &&
@@ -15,7 +17,10 @@ const mergeColorPayload = (previous, next) => {
     !Array.isArray(previous.raw) &&
     !Array.isArray(next.raw)
   ) {
-    return { raw: { ...previous.raw, ...next.raw } };
+    return {
+      raw: { ...previous.raw, ...next.raw },
+      fadeMs: next.fadeMs ?? previous.fadeMs,
+    };
   }
   return next;
 };
@@ -25,17 +30,19 @@ const mergeColorPayload = (previous, next) => {
 // ~12 updates/s. Without this every slider tick was enqueued serially in
 // the ApiService per-controller queue, causing tens of seconds of backlog.
 const colorUpdateSender = createCoalescedSender(
-  async (payload) => {
+  async ({ fadeMs, ...payload }) => {
     try {
-      // Send as a short fade instead of an instantaneous step so the light
-      // glides between throttled slider updates. The firmware only
+      // Send as a fade instead of an instantaneous step. The firmware only
       // interpolates when cmd is "fade" (its default "solid" steps
       // immediately regardless of "t"); the default "single" queue policy
-      // makes each fade supersede the previous one.
+      // makes each fade supersede the previous one. During a drag the fade
+      // time matches the throttled send cadence (sliderFadeMs) so the light
+      // glides between updates; release/final and non-slider changes carry
+      // the controller's configured default fade time instead.
       const { jsonData, error } = await apiService.postColorData({
         ...payload,
         cmd: "fade",
-        t: sliderFadeMs,
+        t: fadeMs ?? sliderFadeMs,
       });
       if (error) {
         throw error;
@@ -258,8 +265,12 @@ export const useColorDataStore = defineStore("colorDataStore", {
           // Coalesced + throttled: intermediate slider values are replaced
           // by newer ones; only the latest is sent, max one request in
           // flight. A final (slider release) value bypasses the throttle.
+          // Mid-drag updates use the short cadence-matched fade; the final
+          // value uses the controller's configured default fade time.
+          const final = options.final === true;
+          payload.fadeMs = final ? configDataStore().defaultFadeMs : sliderFadeMs;
           await colorUpdateSender.send(payload, {
-            immediate: options.final === true,
+            immediate: final,
           });
           console.log("store updateData for hsv, after api call: ", this);
         } catch (error) {

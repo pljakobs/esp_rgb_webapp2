@@ -8,6 +8,7 @@ vi.mock("../controllersStore", () => ({ useControllersStore: () => mocks.control
 vi.mock("../infoDataStore", () => ({ infoDataStore: () => mocks.info }));
 vi.mock("src/services/api", () => ({ apiService: mocks.api }));
 import { useVirtualLightsStore } from "../virtualLightsStore";
+import { configDataStore } from "../configDataStore";
 
 const configuration = () => ({ revision: 0, lights: [{ id: "desk", index: 3, name: "Desk", type: "SINGLE", pins: [5], is_default: true }], soc: "esp32c3", board_id: "", buttons: [], buses: [] });
 const response = (jsonData) => ({ jsonData, error: null });
@@ -243,6 +244,17 @@ describe("Controller-scoped virtual lights", () => {
     // Requested value is applied optimistically; the readback only
     // reconciles after the fade completes.
     expect(store.color).toEqual({ raw: [0] });
+  });
+  it("uses the drag cadence fade mid-drag and the controller default fade on final sends", async () => {
+    const store = useVirtualLightsStore();
+    await store.load();
+    configDataStore().data = { color: { default_fade_ms: 650 } };
+    mocks.api.fetchApi.mockClear();
+    await store.sendColor({ raw: [10] });
+    expect(mocks.api.fetchApi.mock.calls[0][2].body).toMatchObject({ cmd: "fade", t: 100 });
+    await store.sendColor({ raw: [20] }, { final: true });
+    const finalCall = mocks.api.fetchApi.mock.calls.find((call) => call[2]?.body?.raw?.[0] === 20);
+    expect(finalCall[2].body).toMatchObject({ cmd: "fade", t: 650 });
   });
   it("ignores stale responses after switching to a 5.0 controller", async () => {
     let resolveInfo;
