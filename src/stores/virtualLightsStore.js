@@ -4,6 +4,7 @@ import { useControllersStore } from "./controllersStore";
 import { infoDataStore } from "./infoDataStore";
 import { apiService } from "src/services/api";
 import { supportsVirtualLights, lightProfile, validateLightConfiguration } from "src/services/virtualLights";
+import { createCoalescedSender } from "src/services/coalescedSender";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const unwrap = ({ jsonData, error }) => {
@@ -136,17 +137,26 @@ export const useVirtualLightsStore = defineStore("virtualLights", {
     },
     async sendColor(color) {
       const light = this.selectedLight;
-      if (!this.enabled || !light || this.loading || this.colorLoading || this.saving || this.powerSaving) return;
+      if (!this.enabled || !light || this.loading || this.saving || this.powerSaving) return;
       const controller = { ...useControllersStore().currentController };
       const token = this.loadToken;
       const body = clone(color);
       this.error = null;
-      try {
-        unwrap(await apiService.fetchApi(`color?light=${light.index}`, controller, { method: "POST", body }));
-        if (token === this.loadToken && this.selectedId === light.id && this.enabled) await this.fetchColor();
-      } catch (error) {
-        if (token === this.loadToken && this.enabled) this.error = error.message;
-      }
+      // Coalesce rapid slider updates: at most one POST in flight, stale
+      // intermediate values are dropped, the latest value is always sent and
+      // the color readback only happens once the drag has settled.
+      this._colorSender ??= createCoalescedSender(
+        async (update, { hasPending }) => {
+          try {
+            unwrap(await apiService.fetchApi(`color?light=${update.light.index}`, update.controller, { method: "POST", body: update.body }));
+            if (!hasPending() && update.token === this.loadToken && this.selectedId === update.light.id && this.enabled) await this.fetchColor();
+          } catch (error) {
+            if (update.token === this.loadToken && this.enabled) this.error = error.message;
+          }
+        },
+        { minIntervalMs: 80 },
+      );
+      return this._colorSender.send({ light, controller, token, body });
     },
     async setPower(on) {
       const light = this.selectedLight;
