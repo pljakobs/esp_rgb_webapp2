@@ -9,6 +9,7 @@ import {
 import { useAppDataStore } from "./appDataStore";
 import { useControllersStore } from "./controllersStore";
 import { useVirtualLightsStore } from "./virtualLightsStore";
+import { configDataStore } from "./configDataStore";
 
 const unwrap = ({ jsonData, error }) => {
   if (error || jsonData?.success === false) {
@@ -186,9 +187,15 @@ export const useLightPresetsStore = defineStore("lightPresets", {
           throw new Error(
             "Controller or light changed; preset was not applied.",
           );
+        // Applying a preset is an ordinary color change: use the
+        // controller's configured default fade time (0 means an immediate
+        // "solid" step).
+        const fadeMs = configDataStore().defaultFadeMs;
+        const transition =
+          fadeMs > 0 ? { cmd: "fade", t: fadeMs } : { cmd: "solid" };
         unwrap(
           await apiService.setColor(
-            { ...color, cmd: "solid", ...target },
+            { ...color, ...transition, ...target },
             context.controller,
           ),
         );

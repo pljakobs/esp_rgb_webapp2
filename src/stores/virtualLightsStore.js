@@ -6,6 +6,7 @@ import { apiService } from "src/services/api";
 import { supportsVirtualLights, lightProfile, validateLightConfiguration } from "src/services/virtualLights";
 import { createCoalescedSender } from "src/services/coalescedSender";
 import { sliderFadeMs } from "./storeConstants";
+import { configDataStore } from "./configDataStore";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const unwrap = ({ jsonData, error }) => {
@@ -141,9 +142,14 @@ export const useVirtualLightsStore = defineStore("virtualLights", {
       if (!this.enabled || !light || this.loading || this.saving || this.powerSaving) return;
       const controller = { ...useControllersStore().currentController };
       const token = this.loadToken;
-      // Short fade so the light glides between throttled updates; the
-      // firmware only interpolates with cmd "fade" (default "solid" steps).
-      const body = { ...clone(color), cmd: "fade", t: sliderFadeMs };
+      // The firmware only interpolates with cmd "fade" (default "solid"
+      // steps). Mid-drag updates use a short fade matching the throttled
+      // send cadence so the light glides between updates; the release/final
+      // value (and non-slider changes) use the controller's configured
+      // default fade time.
+      const fadeMs =
+        options.final === true ? configDataStore().defaultFadeMs : sliderFadeMs;
+      const body = { ...clone(color), cmd: "fade", t: fadeMs };
       this.error = null;
       // Apply the requested value optimistically so dependent UI (preset
       // snapshots, power/isOn state) reflects it right away; the deferred
@@ -167,7 +173,7 @@ export const useVirtualLightsStore = defineStore("virtualLights", {
         },
         { minIntervalMs: 80 },
       );
-      return this._colorSender.send({ light, controller, token, body }, { immediate: options.final === true });
+      return this._colorSender.send({ light, controller, token, body, fadeMs }, { immediate: options.final === true });
     },
     // Deferred post-send readback: waits until the requested fade has
     // finished (plus margin), keeping the requested value authoritative in
@@ -181,7 +187,7 @@ export const useVirtualLightsStore = defineStore("virtualLights", {
         if (update.token !== this.loadToken || this.selectedId !== update.light.id || !this.enabled) return;
         if (update.controller.ip_address !== useControllersStore().currentController?.ip_address) return;
         await this.fetchColor();
-      }, sliderFadeMs + 150);
+      }, (update.fadeMs ?? sliderFadeMs) + 150);
     },
     async setPower(on) {
       const light = this.selectedLight;
