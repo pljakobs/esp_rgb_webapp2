@@ -141,8 +141,9 @@ export const useVirtualLightsStore = defineStore("virtualLights", {
       if (!this.enabled || !light || this.loading || this.saving || this.powerSaving) return;
       const controller = { ...useControllersStore().currentController };
       const token = this.loadToken;
-      // Short fade ("t", ms) so the light glides between throttled updates.
-      const body = { ...clone(color), t: sliderFadeMs };
+      // Short fade so the light glides between throttled updates; the
+      // firmware only interpolates with cmd "fade" (default "solid" steps).
+      const body = { ...clone(color), cmd: "fade", t: sliderFadeMs };
       this.error = null;
       // Coalesce rapid slider updates: at most one POST in flight, stale
       // intermediate values are dropped, the latest value is always sent and
@@ -152,7 +153,10 @@ export const useVirtualLightsStore = defineStore("virtualLights", {
         async (update, { hasPending }) => {
           try {
             unwrap(await apiService.fetchApi(`color?light=${update.light.index}`, update.controller, { method: "POST", body: update.body }));
-            if (!hasPending() && update.token === this.loadToken && this.selectedId === update.light.id && this.enabled) await this.fetchColor();
+            // Don't read back immediately: the device is still fading, so a
+            // fast readback would return an intermediate color that would be
+            // fed back into the sliders. Reconcile after the fade completes.
+            if (!hasPending()) this._scheduleColorReadback(update);
           } catch (error) {
             if (update.token === this.loadToken && this.enabled) this.error = error.message;
           }
@@ -160,6 +164,20 @@ export const useVirtualLightsStore = defineStore("virtualLights", {
         { minIntervalMs: 80 },
       );
       return this._colorSender.send({ light, controller, token, body }, { immediate: options.final === true });
+    },
+    // Deferred post-send readback: waits until the requested fade has
+    // finished (plus margin), keeping the requested value authoritative in
+    // the meantime, and rechecks that no newer update is pending and the
+    // same controller/light is still selected before applying the result.
+    _scheduleColorReadback(update) {
+      if (this._colorReadbackTimer) clearTimeout(this._colorReadbackTimer);
+      this._colorReadbackTimer = setTimeout(async () => {
+        this._colorReadbackTimer = null;
+        if (this._colorSender?.busy) return; // newer edit took over; its drain reschedules
+        if (update.token !== this.loadToken || this.selectedId !== update.light.id || !this.enabled) return;
+        if (update.controller.ip_address !== useControllersStore().currentController?.ip_address) return;
+        await this.fetchColor();
+      }, sliderFadeMs + 150);
     },
     async setPower(on) {
       const light = this.selectedLight;

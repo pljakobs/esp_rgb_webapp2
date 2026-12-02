@@ -188,12 +188,13 @@ describe("createCoalescedSender", () => {
     expect(sendFn).toHaveBeenCalledTimes(1);
 
     resolveFirst();
-    await vi.runAllTimersAsync();
-    await done;
-
-    // Sent right after the first completed, without the 100ms throttle wait.
+    // Flush only elapsed (0ms) time: if the release were incorrectly parked
+    // behind the 100ms throttle window, the second call would not have
+    // happened yet and this assertion would fail immediately.
+    await vi.advanceTimersByTimeAsync(0);
     expect(sendFn).toHaveBeenCalledTimes(2);
     expect(sendFn.mock.calls[1][0]).toEqual({ v: 2 });
+    await done;
   });
 
   it("tracks busy state and activity timestamps for echo suppression", async () => {

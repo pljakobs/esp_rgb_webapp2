@@ -27,11 +27,14 @@ const mergeColorPayload = (previous, next) => {
 const colorUpdateSender = createCoalescedSender(
   async (payload) => {
     try {
-      // Send as a short fade ("t", ms) instead of an instantaneous step so
-      // the light glides between throttled slider updates; the firmware's
-      // default "single" queue policy makes each fade supersede the previous.
+      // Send as a short fade instead of an instantaneous step so the light
+      // glides between throttled slider updates. The firmware only
+      // interpolates when cmd is "fade" (its default "solid" steps
+      // immediately regardless of "t"); the default "single" queue policy
+      // makes each fade supersede the previous one.
       const { jsonData, error } = await apiService.postColorData({
         ...payload,
+        cmd: "fade",
         t: sliderFadeMs,
       });
       if (error) {
@@ -49,6 +52,9 @@ const colorUpdateSender = createCoalescedSender(
 // they report already-superseded values and would otherwise yank the
 // slider thumb (and the light) backwards during/right after a drag.
 const echoSuppressMs = 400;
+
+// Pending reconciliation readback scheduled after echoes were suppressed.
+let echoReconcileTimer = null;
 
 export const useColorDataStore = defineStore("colorDataStore", {
   state: () => ({
@@ -96,6 +102,10 @@ export const useColorDataStore = defineStore("colorDataStore", {
             Date.now() - colorUpdateSender.lastActivityAt < echoSuppressMs
           ) {
             console.log("ignoring color_event echo during slider interaction");
+            // Don't lose the discarded state (our own fade result or an
+            // external change): reconcile from the device once the sender
+            // has drained and the suppression window has expired.
+            this.scheduleEchoReconciliation();
             return;
           }
           this.change_by = "websocket";
@@ -130,6 +140,61 @@ export const useColorDataStore = defineStore("colorDataStore", {
         this.websocketSubscribed = true;
       }
     },
+    /**
+     * Schedules a one-shot readback after color_event echoes were suppressed
+     * during a slider interaction. Fires once the coalesced sender has
+     * drained and the suppression window has expired, then re-fetches the
+     * authoritative color from the current controller so state discarded
+     * during suppression (including external changes) is reconciled. Stale
+     * results are rejected if new edits started or the controller switched
+     * while the request was running.
+     */
+    scheduleEchoReconciliation() {
+      if (echoReconcileTimer) {
+        clearTimeout(echoReconcileTimer);
+      }
+      const delay =
+        Math.max(
+          0,
+          colorUpdateSender.lastActivityAt + echoSuppressMs - Date.now(),
+        ) + 50;
+      echoReconcileTimer = setTimeout(async () => {
+        echoReconcileTimer = null;
+        // Still interacting? Try again once the sender has settled.
+        if (
+          colorUpdateSender.busy ||
+          Date.now() - colorUpdateSender.lastActivityAt < echoSuppressMs
+        ) {
+          this.scheduleEchoReconciliation();
+          return;
+        }
+        const controllerIp =
+          useControllersStore().currentController?.ip_address;
+        const activityAtRequest = colorUpdateSender.lastActivityAt;
+        try {
+          const { jsonData, error } = await apiService.getColorData();
+          if (error) {
+            throw error;
+          }
+          // Reject stale responses: controller switched or new edits
+          // started while the readback was in flight.
+          if (
+            useControllersStore().currentController?.ip_address !==
+              controllerIp ||
+            colorUpdateSender.busy ||
+            colorUpdateSender.lastActivityAt !== activityAtRequest
+          ) {
+            return;
+          }
+          this.change_by = "websocket";
+          this.data = jsonData;
+          this.change_by = null;
+          console.log("color store reconciled after echo suppression");
+        } catch (err) {
+          console.error("echo reconciliation readback failed:", err);
+        }
+      }, delay);
+    },
     async updateData(field, value, options = {}) {
       console.log("updatData called, change by: ", this.change_by, field);
       if (this.change_by != "websocket" && this.change_by != "load") {
@@ -163,11 +228,11 @@ export const useColorDataStore = defineStore("colorDataStore", {
             console.log("processing raw update");
             console.log("raw update value: ", JSON.stringify(value));
             console.log("current raw data: ", JSON.stringify(this.data));
-            const [[key, val]] = Object.entries(value);
-            console.log("key: ", key, " value: ", val);
-            console.log("initializing raw data if necessary");
-            this.data.raw = this.data.raw || {};
-            this.data.raw[key] = val;
+            // Merge every supplied channel (RawSection emits all channels);
+            // keeping only one entry would silently drop the others.
+            this.data.raw = Array.isArray(value)
+              ? [...value]
+              : { ...(this.data.raw || {}), ...value };
           } else {
             console.error("Invalid field in updateData: ", field);
           }
