@@ -241,6 +241,22 @@
                   </InfoTooltip>
                 </q-input>
               </div>
+              <div v-if="spreadSpectrumGateSupported" class="col-12 col-md-4">
+                <q-input
+                  v-model.number="pwmSpreadSpectrumGate"
+                  type="number"
+                  :label="$t('cards.controllerConfig.gate')"
+                  :min="0"
+                  :max="100"
+                  :error="!pwmSpreadSpectrumGateValid"
+                  error-message="Valid range: 0&ndash;100 %"
+                  :disable="pwmSpreadSpectrumMode === 'OFF'"
+                >
+                  <InfoTooltip class="custom-tooltip">
+                    {{ $t("cards.controllerConfig.gateTooltip") }}
+                  </InfoTooltip>
+                </q-input>
+              </div>
             </div>
           </div>
         </q-expansion-item>
@@ -390,6 +406,9 @@ export default {
         configData.data.hardware?.pwm?.spreadSpectrum?.width || 15,
       pwmSpreadSpectrumSubsampling:
         configData.data.hardware?.pwm?.spreadSpectrum?.subsampling || 4,
+      // 0 (= ungated) is a valid value, so don't use || here
+      pwmSpreadSpectrumGate:
+        configData.data.hardware?.pwm?.spreadSpectrum?.gate ?? 30,
       pwmPhaseShiftMode:
         configData.data.hardware?.pwm?.phaseShift?.mode || "ON",
     };
@@ -405,7 +424,19 @@ export default {
     const pwmSpreadSpectrumSubsampling = ref(
       originalValues.pwmSpreadSpectrumSubsampling,
     );
+    const pwmSpreadSpectrumGate = ref(originalValues.pwmSpreadSpectrumGate);
     const pwmPhaseShiftMode = ref(originalValues.pwmPhaseShiftMode);
+
+    // Pre-gate firmware doesn't know hardware.pwm.spreadSpectrum.gate, and
+    // writing unknown keys into the device config is destructive on some
+    // ConfigDB paths. The control is therefore only shown - and the key only
+    // written - when the config fetched from the device reports the field.
+    const spreadSpectrumGateSupported = computed(() =>
+      Object.prototype.hasOwnProperty.call(
+        configData.data.hardware?.pwm?.spreadSpectrum ?? {},
+        "gate",
+      ),
+    );
 
     // Flag to track when active pin config content has been modified
     const activePinConfigModified = ref(false);
@@ -432,6 +463,9 @@ export default {
             originalValues.pwmSpreadSpectrumWidth ||
           pwmSpreadSpectrumSubsampling.value !==
             originalValues.pwmSpreadSpectrumSubsampling ||
+          (spreadSpectrumGateSupported.value &&
+            pwmSpreadSpectrumGate.value !==
+              originalValues.pwmSpreadSpectrumGate) ||
           pwmPhaseShiftMode.value !== originalValues.pwmPhaseShiftMode);
 
       return pinConfigChanged || pwmChanged;
@@ -500,12 +534,23 @@ export default {
         pwmFrequency.value <= pwmFrequencyLimits.value.max,
     );
 
+    const pwmSpreadSpectrumGateValid = computed(
+      () =>
+        !spreadSpectrumGateSupported.value ||
+        (Number.isInteger(pwmSpreadSpectrumGate.value) &&
+          pwmSpreadSpectrumGate.value >= 0 &&
+          pwmSpreadSpectrumGate.value <= 100),
+    );
+
     const pwmConfigValid = computed(() => {
       const isPwmSupported =
         infoData.data.device.soc &&
         infoData.data.device.soc.toLowerCase() !== "esp8266";
       return (
-        !isPwmSupported || (pwmResolutionValid.value && pwmFrequencyValid.value)
+        !isPwmSupported ||
+        (pwmResolutionValid.value &&
+          pwmFrequencyValid.value &&
+          pwmSpreadSpectrumGateValid.value)
       );
     });
 
@@ -551,6 +596,7 @@ export default {
       pwmSpreadSpectrumWidth.value = originalValues.pwmSpreadSpectrumWidth;
       pwmSpreadSpectrumSubsampling.value =
         originalValues.pwmSpreadSpectrumSubsampling;
+      pwmSpreadSpectrumGate.value = originalValues.pwmSpreadSpectrumGate;
       pwmPhaseShiftMode.value = originalValues.pwmPhaseShiftMode;
       activePinConfigModified.value = false;
     };
@@ -626,6 +672,15 @@ export default {
           updates["hardware.pwm.spreadSpectrum.subsampling"] =
             pwmSpreadSpectrumSubsampling.value;
         }
+        // Only write the gate when the device firmware knows the field (see
+        // spreadSpectrumGateSupported) to avoid destructive unknown-key writes.
+        if (
+          spreadSpectrumGateSupported.value &&
+          pwmSpreadSpectrumGate.value !== originalValues.pwmSpreadSpectrumGate
+        ) {
+          updates["hardware.pwm.spreadSpectrum.gate"] =
+            pwmSpreadSpectrumGate.value;
+        }
         if (pwmPhaseShiftMode.value !== originalValues.pwmPhaseShiftMode) {
           updates["hardware.pwm.phaseShift.mode"] = pwmPhaseShiftMode.value;
         }
@@ -653,6 +708,7 @@ export default {
           pwmSpreadSpectrumMode: pwmSpreadSpectrumMode.value,
           pwmSpreadSpectrumWidth: pwmSpreadSpectrumWidth.value,
           pwmSpreadSpectrumSubsampling: pwmSpreadSpectrumSubsampling.value,
+          pwmSpreadSpectrumGate: pwmSpreadSpectrumGate.value,
           pwmPhaseShiftMode: pwmPhaseShiftMode.value,
         });
 
@@ -970,6 +1026,7 @@ export default {
       pwmSpreadSpectrumMode,
       pwmSpreadSpectrumWidth,
       pwmSpreadSpectrumSubsampling,
+      pwmSpreadSpectrumGate,
       pwmPhaseShiftMode,
       // Computed
       hasAnyChanges,
@@ -977,6 +1034,8 @@ export default {
       pwmFrequencyLimits,
       pwmResolutionValid,
       pwmFrequencyValid,
+      pwmSpreadSpectrumGateValid,
+      spreadSpectrumGateSupported,
       pwmConfigValid,
       // Options
       speedModeOptions,

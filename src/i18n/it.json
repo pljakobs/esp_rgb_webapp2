@@ -256,6 +256,8 @@
       "spreadSpectrumMode": "Modalità spread spectrum",
       "width": "Larghezza (%)",
       "subsampling": "Sottocampionamento",
+      "gate": "Soglia di luminosità (%)",
+      "gateTooltip": "Sospende la scansione di frequenza dello spettro espanso finché un canale acceso è al di sotto di questa percentuale. I cambi di frequenza possono causare difetti visibili a bassa luminosità, dove l'energia EMI è comunque bassa. 0 = scansione sempre attiva (senza soglia).",
       "phaseShift": "Impostazioni sfasamento",
       "phaseShiftMode": "Modalità sfasamento",
       "resetChanges": "Reimposta tutte le modifiche"
