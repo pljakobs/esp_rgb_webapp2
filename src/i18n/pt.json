@@ -256,6 +256,8 @@
       "spreadSpectrumMode": "Modo spread spectrum",
       "width": "Largura (%)",
       "subsampling": "Subamostragem",
+      "gate": "Limiar de brilho (%)",
+      "gateTooltip": "Pausa a varredura de frequência do espectro espalhado enquanto algum canal aceso estiver abaixo desta percentagem. Mudanças de frequência podem causar falhas visíveis em brilho baixo, onde a energia EMI já é baixa. 0 = varrer sempre (sem limiar).",
       "phaseShift": "Configurações de deslocamento de fase",
       "phaseShiftMode": "Modo de deslocamento de fase",
       "resetChanges": "Redefinir todas as alterações"
