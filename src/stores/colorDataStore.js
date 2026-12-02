@@ -56,6 +56,12 @@ const echoSuppressMs = 400;
 // Pending reconciliation readback scheduled after echoes were suppressed.
 let echoReconcileTimer = null;
 
+// Bumped whenever a color_event notification is accepted and applied to the
+// store. The reconciliation readback snapshots this counter and discards
+// its response if a newer notification arrived while the GET was in flight,
+// so an older readback can never overwrite newer pushed state.
+let notificationRevision = 0;
+
 export const useColorDataStore = defineStore("colorDataStore", {
   state: () => ({
     data: {
@@ -134,6 +140,7 @@ export const useColorDataStore = defineStore("colorDataStore", {
           }
 
           console.log("color store updated by websocket message to ", this);
+          notificationRevision++;
           this.change_by = null;
         });
 
@@ -171,18 +178,21 @@ export const useColorDataStore = defineStore("colorDataStore", {
         const controllerIp =
           useControllersStore().currentController?.ip_address;
         const activityAtRequest = colorUpdateSender.lastActivityAt;
+        const revisionAtRequest = notificationRevision;
         try {
           const { jsonData, error } = await apiService.getColorData();
           if (error) {
             throw error;
           }
-          // Reject stale responses: controller switched or new edits
-          // started while the readback was in flight.
+          // Reject stale responses: controller switched, new edits started,
+          // or a newer notification was applied while the readback was in
+          // flight.
           if (
             useControllersStore().currentController?.ip_address !==
               controllerIp ||
             colorUpdateSender.busy ||
-            colorUpdateSender.lastActivityAt !== activityAtRequest
+            colorUpdateSender.lastActivityAt !== activityAtRequest ||
+            notificationRevision !== revisionAtRequest
           ) {
             return;
           }

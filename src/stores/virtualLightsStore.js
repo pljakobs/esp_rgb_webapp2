@@ -145,6 +145,10 @@ export const useVirtualLightsStore = defineStore("virtualLights", {
       // firmware only interpolates with cmd "fade" (default "solid" steps).
       const body = { ...clone(color), cmd: "fade", t: sliderFadeMs };
       this.error = null;
+      // Apply the requested value optimistically so dependent UI (preset
+      // snapshots, power/isOn state) reflects it right away; the deferred
+      // readback below only reconciles it once the fade has completed.
+      this.color = clone(color);
       // Coalesce rapid slider updates: at most one POST in flight, stale
       // intermediate values are dropped, the latest value is always sent and
       // the color readback only happens once the drag has settled. A final

@@ -240,6 +240,9 @@ describe("Controller-scoped virtual lights", () => {
     expect(store.selectedId).toBe("desk");
     await store.sendColor({ raw: [0] });
     expect(mocks.api.fetchApi).toHaveBeenCalledWith("color?light=3", { ip_address: "192.168.29.69" }, { method: "POST", body: { raw: [0], cmd: "fade", t: 100 } });
+    // Requested value is applied optimistically; the readback only
+    // reconciles after the fade completes.
+    expect(store.color).toEqual({ raw: [0] });
   });
   it("ignores stale responses after switching to a 5.0 controller", async () => {
     let resolveInfo;
