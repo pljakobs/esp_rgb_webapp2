@@ -11,6 +11,7 @@
         :display-value="String(Math.round(colorSlider.model))"
         :color="colorSlider.color"
         @update:model-value="($event) => updateColorSlider(colorSlider, $event)"
+        @change="($event) => updateColorSlider(colorSlider, $event, true)"
       >
         <template #action>
           <q-toggle
@@ -160,16 +161,21 @@ export default {
       ].filter((slider) => !props.profile || props.profile.channels.includes(slider.key));
     });
 
-    const updateColorSlider = (slider, value) => {
-      // Only process updates if not updating from props and not from websocket
-      if (!updatingFromProps.value && colorStore.change_by !== "websocket") {
+    const updateColorSlider = (slider, value, final = false) => {
+      // `final` is the authoritative release value (q-slider "change"): it
+      // must bypass the props/websocket-echo suppression so the light always
+      // ends where the slider was left.
+      if (
+        final ||
+        (!updatingFromProps.value && colorStore.change_by !== "websocket")
+      ) {
         const rawColorKey = slider.key;
         if (rawColorKey !== undefined) {
           if (props.profile && !props.profile.rgb && !Array.isArray(internalRaw.value)) {
             internalRaw.value = props.profile.channels.map(() => null);
           }
           internalRaw.value[rawColorKey] = value;
-          emit("update:modelValue", { raw: Array.isArray(internalRaw.value) ? [...internalRaw.value] : { ...internalRaw.value } });
+          emit("update:modelValue", { raw: Array.isArray(internalRaw.value) ? [...internalRaw.value] : { ...internalRaw.value } }, { final });
         }
       }
     };

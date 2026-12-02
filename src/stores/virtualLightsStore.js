@@ -5,6 +5,8 @@ import { infoDataStore } from "./infoDataStore";
 import { apiService } from "src/services/api";
 import { supportsVirtualLights, lightProfile, validateLightConfiguration } from "src/services/virtualLights";
 import { createCoalescedSender } from "src/services/coalescedSender";
+import { sliderFadeMs } from "./storeConstants";
+import { configDataStore } from "./configDataStore";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const unwrap = ({ jsonData, error }) => {
@@ -135,28 +137,57 @@ export const useVirtualLightsStore = defineStore("virtualLights", {
         if (current()) this.colorLoading = false;
       }
     },
-    async sendColor(color) {
+    async sendColor(color, options = {}) {
       const light = this.selectedLight;
       if (!this.enabled || !light || this.loading || this.saving || this.powerSaving) return;
       const controller = { ...useControllersStore().currentController };
       const token = this.loadToken;
-      const body = clone(color);
+      // The firmware only interpolates with cmd "fade" (default "solid"
+      // steps). Mid-drag updates use a short fade matching the throttled
+      // send cadence so the light glides between updates; the release/final
+      // value (and non-slider changes) use the controller's configured
+      // default fade time.
+      const fadeMs =
+        options.final === true ? configDataStore().defaultFadeMs : sliderFadeMs;
+      const body = { ...clone(color), cmd: "fade", t: fadeMs };
       this.error = null;
+      // Apply the requested value optimistically so dependent UI (preset
+      // snapshots, power/isOn state) reflects it right away; the deferred
+      // readback below only reconciles it once the fade has completed.
+      this.color = clone(color);
       // Coalesce rapid slider updates: at most one POST in flight, stale
       // intermediate values are dropped, the latest value is always sent and
-      // the color readback only happens once the drag has settled.
+      // the color readback only happens once the drag has settled. A final
+      // (slider release) value bypasses the throttle window.
       this._colorSender ??= createCoalescedSender(
         async (update, { hasPending }) => {
           try {
             unwrap(await apiService.fetchApi(`color?light=${update.light.index}`, update.controller, { method: "POST", body: update.body }));
-            if (!hasPending() && update.token === this.loadToken && this.selectedId === update.light.id && this.enabled) await this.fetchColor();
+            // Don't read back immediately: the device is still fading, so a
+            // fast readback would return an intermediate color that would be
+            // fed back into the sliders. Reconcile after the fade completes.
+            if (!hasPending()) this._scheduleColorReadback(update);
           } catch (error) {
             if (update.token === this.loadToken && this.enabled) this.error = error.message;
           }
         },
         { minIntervalMs: 80 },
       );
-      return this._colorSender.send({ light, controller, token, body });
+      return this._colorSender.send({ light, controller, token, body, fadeMs }, { immediate: options.final === true });
+    },
+    // Deferred post-send readback: waits until the requested fade has
+    // finished (plus margin), keeping the requested value authoritative in
+    // the meantime, and rechecks that no newer update is pending and the
+    // same controller/light is still selected before applying the result.
+    _scheduleColorReadback(update) {
+      if (this._colorReadbackTimer) clearTimeout(this._colorReadbackTimer);
+      this._colorReadbackTimer = setTimeout(async () => {
+        this._colorReadbackTimer = null;
+        if (this._colorSender?.busy) return; // newer edit took over; its drain reschedules
+        if (update.token !== this.loadToken || this.selectedId !== update.light.id || !this.enabled) return;
+        if (update.controller.ip_address !== useControllersStore().currentController?.ip_address) return;
+        await this.fetchColor();
+      }, (update.fadeMs ?? sliderFadeMs) + 150);
     },
     async setPower(on) {
       const light = this.selectedLight;

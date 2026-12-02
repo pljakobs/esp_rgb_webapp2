@@ -153,4 +153,70 @@ describe("createCoalescedSender", () => {
     expect(sendFn).toHaveBeenCalledTimes(2);
     expect(sendFn.mock.calls[1][0]).toEqual({ v: 2 });
   });
+
+  it("sends an immediate (release) value right away, bypassing the throttle window", async () => {
+    const sendFn = vi.fn().mockResolvedValue(undefined);
+    const sender = createCoalescedSender(sendFn, { minIntervalMs: 100 });
+
+    sender.send({ v: 1 });
+    await vi.advanceTimersByTimeAsync(10);
+    sender.send({ v: 2 }); // throttled, waiting for the window
+    expect(sendFn).toHaveBeenCalledTimes(1);
+
+    const done = sender.send({ v: 3 }, { immediate: true }); // slider release
+    await vi.advanceTimersByTimeAsync(0);
+    await done;
+
+    // The release value superseded the pending one and went out immediately.
+    expect(sendFn).toHaveBeenCalledTimes(2);
+    expect(sendFn.mock.calls[1][0]).toEqual({ v: 3 });
+  });
+
+  it("immediate send still respects the one-in-flight rule", async () => {
+    let resolveFirst;
+    const sendFn = vi
+      .fn()
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (resolveFirst = resolve)),
+      )
+      .mockResolvedValue(undefined);
+    const sender = createCoalescedSender(sendFn, { minIntervalMs: 100 });
+
+    sender.send({ v: 1 });
+    const done = sender.send({ v: 2 }, { immediate: true });
+    // Must not fire a parallel request while the first is in flight.
+    expect(sendFn).toHaveBeenCalledTimes(1);
+
+    resolveFirst();
+    // Flush only elapsed (0ms) time: if the release were incorrectly parked
+    // behind the 100ms throttle window, the second call would not have
+    // happened yet and this assertion would fail immediately.
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sendFn).toHaveBeenCalledTimes(2);
+    expect(sendFn.mock.calls[1][0]).toEqual({ v: 2 });
+    await done;
+  });
+
+  it("tracks busy state and activity timestamps for echo suppression", async () => {
+    let resolveFirst;
+    const sendFn = vi
+      .fn()
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (resolveFirst = resolve)),
+      )
+      .mockResolvedValue(undefined);
+    const sender = createCoalescedSender(sendFn, { minIntervalMs: 0 });
+
+    expect(sender.busy).toBe(false);
+    const before = Date.now();
+    const done = sender.send({ v: 1 });
+    expect(sender.busy).toBe(true);
+    expect(sender.lastActivityAt).toBeGreaterThanOrEqual(before);
+
+    resolveFirst();
+    await vi.runAllTimersAsync();
+    await done;
+    expect(sender.busy).toBe(false);
+    expect(sender.lastActivityAt).toBeGreaterThanOrEqual(before);
+  });
 });
