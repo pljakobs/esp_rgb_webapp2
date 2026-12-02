@@ -3,6 +3,41 @@ import { storeStatus } from "./storeConstants";
 import { useControllersStore } from "./controllersStore";
 import useWebSocket from "src/services/websocket.js";
 import { apiService } from "src/services/api.js";
+import { createCoalescedSender } from "src/services/coalescedSender.js";
+
+// Merge rule for coalesced color payloads: partial raw updates (e.g. only
+// { r: … }) accumulate so a quick move across two channel sliders loses
+// neither channel; everything else is replaced by the newest value.
+const mergeColorPayload = (previous, next) => {
+  if (
+    previous?.raw &&
+    next?.raw &&
+    !Array.isArray(previous.raw) &&
+    !Array.isArray(next.raw)
+  ) {
+    return { raw: { ...previous.raw, ...next.raw } };
+  }
+  return next;
+};
+
+// While a slider is dragged this keeps at most one POST in flight, drops
+// stale intermediate values and always sends the latest one, throttled to
+// ~12 updates/s. Without this every slider tick was enqueued serially in
+// the ApiService per-controller queue, causing tens of seconds of backlog.
+const colorUpdateSender = createCoalescedSender(
+  async (payload) => {
+    try {
+      const { jsonData, error } = await apiService.postColorData(payload);
+      if (error) {
+        throw error;
+      }
+      console.log("color update request sent successfully:", jsonData);
+    } catch (error) {
+      console.error("There was a problem with the color update:", error);
+    }
+  },
+  { minIntervalMs: 80, merge: mergeColorPayload },
+);
 
 export const useColorDataStore = defineStore("colorDataStore", {
   state: () => ({
@@ -123,20 +158,9 @@ export const useColorDataStore = defineStore("colorDataStore", {
             controllers.currentController["ip_address"],
           );
           console.log("store updateData for hsv, before api call: ", this);
-          try {
-            const { jsonData, error } = await apiService.postColorData(payload);
-            if (error) {
-              throw error;
-            }
-            console.log("color update request sent successfully:", jsonData);
-          } catch (error) {
-            console.error("There was a problem with the color update:", error);
-          }
-          console.log(
-            "store updateData for hsv, before creating payload: ",
-            this.data,
-          );
-
+          // Coalesced + throttled: intermediate slider values are replaced
+          // by newer ones; only the latest is sent, max one request in flight.
+          await colorUpdateSender.send(payload);
           console.log("store updateData for hsv, after api call: ", this);
         } catch (error) {
           console.error("Error in updateData method:", error);
