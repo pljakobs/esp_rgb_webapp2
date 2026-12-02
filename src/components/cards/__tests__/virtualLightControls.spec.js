@@ -129,11 +129,13 @@ describe("Profile-specific color controls", () => {
     await wrapper.vm.$nextTick();
     expect(wrapper.emitted("update:modelValue").at(-1)).toEqual([
       { hsv: { h: 0, s: 0, v: 60 }, ct: 4000 },
+      { final: false },
     ]);
     sliders[1].vm.$emit("update:modelValue", 5000);
     await wrapper.vm.$nextTick();
     expect(wrapper.emitted("update:modelValue").at(-1)).toEqual([
       { hsv: { h: 0, s: 0, v: 60 }, ct: 5000 },
+      { final: false },
     ]);
     wrapper.unmount();
   });
@@ -297,10 +299,10 @@ describe("Profile-specific color controls", () => {
     const wrapper = mount(RawSection, { global, props: { profile: lightProfile({ type: "WWCW" }), modelValue: { raw: [100, null] } } });
     await vi.runAllTimersAsync();
     wrapper.vm.updateColorSlider(wrapper.vm.colorSliders[0], 0);
-    expect(wrapper.emitted("update:modelValue")[0]).toEqual([{ raw: [0, null] }]);
+    expect(wrapper.emitted("update:modelValue")[0]).toEqual([{ raw: [0, null] }, { final: false }]);
     expect(wrapper.vm.colorSliders.map((slider) => slider.label)).toEqual(["colorSliders.warmWhite", "colorSliders.coldWhite"]);
     wrapper.vm.updateColorSlider(wrapper.vm.colorSliders[1], 500);
-    expect(wrapper.emitted("update:modelValue")[1]).toEqual([{ raw: [0, 500] }]);
+    expect(wrapper.emitted("update:modelValue")[1]).toEqual([{ raw: [0, 500] }, { final: false }]);
     wrapper.unmount();
   });
   it("uses per-light CT limits instead of global settings", () => {
@@ -320,7 +322,7 @@ describe("Profile-specific color controls", () => {
     await vi.runAllTimersAsync();
     wrapper.findComponent({ name: "QSlider" }).vm.$emit("update:modelValue", 0);
     await wrapper.vm.$nextTick();
-    expect(wrapper.emitted("update:modelValue")[0]).toEqual([{ raw: [0] }]);
+    expect(wrapper.emitted("update:modelValue")[0]).toEqual([{ raw: [0] }, { final: false }]);
     wrapper.unmount();
   });
   it.each(["RGB", "RGBWW", "RGBCW", "RGBWWCW"])("shows the shared brightness control and preserves RGB hue for %s", async (type) => {
@@ -340,10 +342,12 @@ describe("Profile-specific color controls", () => {
     sliders[0].vm.$emit("update:modelValue", 0);
     expect(wrapper.emitted("update:modelValue").at(-1)).toEqual([
       { hsv: { h: 120, s: 80, v: 0 }, ct: 4000 },
+      { final: false },
     ]);
     sliders[0].vm.$emit("update:modelValue", 60);
     expect(wrapper.emitted("update:modelValue").at(-1)).toEqual([
       { hsv: { h: 120, s: 80, v: 60 }, ct: 4000 },
+      { final: false },
     ]);
     wrapper.unmount();
   });

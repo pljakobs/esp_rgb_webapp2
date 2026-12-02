@@ -19,6 +19,7 @@
       :class="{ 'temperature-slider': temperature }"
       class="light-slider"
       @update:model-value="$emit('update:modelValue', $event)"
+      @change="$emit('change', $event)"
     />
     <div v-if="temperature" class="temperature-labels">
       <span>{{ $t("colorSliders.warmWhite") }}</span>
@@ -38,7 +39,9 @@ defineProps({
   color: { type: String, default: "primary" },
   temperature: { type: Boolean, default: false },
 });
-defineEmits(["update:modelValue"]);
+// `change` fires once on release (q-slider's lazy event) with the final
+// value — consumers use it as the authoritative end-of-drag update.
+defineEmits(["update:modelValue", "change"]);
 </script>
 
 <style scoped>
