@@ -256,6 +256,8 @@
       "spreadSpectrumMode": "Spread Spectrum Mode",
       "width": "Width (%)",
       "subsampling": "Subsampling",
+      "gate": "Brightness Gate (%)",
+      "gateTooltip": "Pauses the spread spectrum frequency sweep while any lit channel is dimmed below this percentage. Frequency changes can cause visible glitches at low brightness, while EMI energy is low there anyway. Set to 0 to always sweep (ungated).",
       "phaseShift": "Phase Shift Settings",
       "phaseShiftMode": "Phase Shift Mode",
       "resetChanges": "Reset All Changes"

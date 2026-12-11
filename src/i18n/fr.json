@@ -256,6 +256,8 @@
       "spreadSpectrumMode": "Mode Spread Spectrum",
       "width": "Largeur (%)",
       "subsampling": "Sous-échantillonnage",
+      "gate": "Seuil de luminosité (%)",
+      "gateTooltip": "Suspend le balayage de fréquence du spectre étalé tant qu'un canal allumé est en dessous de ce pourcentage. Les changements de fréquence peuvent provoquer des défauts visibles à faible luminosité, alors que l'énergie EMI y est de toute façon faible. 0 = balayage permanent (sans seuil).",
       "phaseShift": "Paramètres de décalage de phase",
       "phaseShiftMode": "Mode décalage de phase",
       "resetChanges": "Réinitialiser toutes les modifications"

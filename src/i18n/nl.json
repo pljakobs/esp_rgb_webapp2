@@ -256,6 +256,8 @@
       "spreadSpectrumMode": "Spread-spectrummodus",
       "width": "Breedte (%)",
       "subsampling": "Onderbemonstering",
+      "gate": "Helderheidsdrempel (%)",
+      "gateTooltip": "Pauzeert de spread-spectrum-frequentiesweep zolang een brandend kanaal onder dit percentage is gedimd. Frequentiewisselingen kunnen bij lage helderheid zichtbare storingen veroorzaken, terwijl de EMI-energie daar toch al laag is. 0 = altijd sweepen (zonder drempel).",
       "phaseShift": "Faseverschuivingsinstellingen",
       "phaseShiftMode": "Faseverschuivingsmodus",
       "resetChanges": "Alle wijzigingen ongedaan maken"

@@ -256,6 +256,8 @@
       "spreadSpectrumMode": "Spread-Spectrum-Modus",
       "width": "Breite (%)",
       "subsampling": "Unterabtastung",
+      "gate": "Helligkeits-Schwelle (%)",
+      "gateTooltip": "Pausiert den Spread-Spectrum-Frequenzdurchlauf, solange ein aktiver Kanal unter diesen Prozentwert gedimmt ist. Frequenzwechsel können bei geringer Helligkeit sichtbare Störungen verursachen, während die EMV-Energie dort ohnehin gering ist. 0 = immer durchlaufen (ohne Schwelle).",
       "phaseShift": "Phasenverschiebungs-Einstellungen",
       "phaseShiftMode": "Phasenverschiebungsmodus",
       "resetChanges": "Alle Änderungen zurücksetzen"

@@ -256,6 +256,8 @@
       "spreadSpectrumMode": "Modo spread spectrum",
       "width": "Ancho (%)",
       "subsampling": "Submuestreo",
+      "gate": "Umbral de brillo (%)",
+      "gateTooltip": "Pausa el barrido de frecuencia del espectro ensanchado mientras algún canal encendido esté por debajo de este porcentaje. Los cambios de frecuencia pueden causar fallos visibles con brillo bajo, donde la energía EMI ya es baja. 0 = barrer siempre (sin umbral).",
       "phaseShift": "Ajustes desfase",
       "phaseShiftMode": "Modo desfase",
       "resetChanges": "Restablecer todos los cambios"
