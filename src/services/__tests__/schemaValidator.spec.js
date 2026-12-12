@@ -90,6 +90,15 @@ describe("schemaValidator", () => {
       ).toMatchObject({ b: 0 });
     });
 
+    it("should clamp values to an advertised higher RAW range", () => {
+      expect(
+        validateRaw(
+          { r: 5000, g: 4000, b: 128, ww: 64, cw: 32 },
+          4095,
+        ),
+      ).toMatchObject({ r: 4095, g: 4000 });
+    });
+
     it("should default ww and cw to 0 if not provided", () => {
       const result = validateRaw({ r: 512, g: 256, b: 128 });
       expect(result.ww).toBe(0);
@@ -167,6 +176,17 @@ describe("schemaValidator", () => {
       expect(result.raw_channels).toEqual([250, 750]);
       expect(result.raw_channels).not.toBe(preset.raw_channels);
       expect(result.light_favorites).toEqual(preset.light_favorites);
+    });
+
+    it("accepts indexed RAW values up to an advertised higher maximum", () => {
+      const preset = {
+        id: "raw",
+        name: "Mix",
+        raw_channels: [250, 4000],
+        light_type: "WWCW",
+      };
+      expect(validatePreset(preset, 4095).raw_channels).toEqual([250, 4000]);
+      expect(() => validatePreset(preset, 3000)).toThrow(/0 to 3000/);
     });
 
     it.each([

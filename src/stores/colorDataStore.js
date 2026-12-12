@@ -1,5 +1,9 @@
 import { defineStore } from "pinia";
-import { storeStatus, sliderFadeMs } from "./storeConstants";
+import {
+  storeStatus,
+  sliderFadeMs,
+  sliderRasterMs,
+} from "./storeConstants";
 import { useControllersStore } from "./controllersStore";
 import { configDataStore } from "./configDataStore";
 import useWebSocket from "src/services/websocket.js";
@@ -27,8 +31,9 @@ const mergeColorPayload = (previous, next) => {
 
 // While a slider is dragged this keeps at most one POST in flight, drops
 // stale intermediate values and always sends the latest one, throttled to
-// ~12 updates/s. Without this every slider tick was enqueued serially in
-// the ApiService per-controller queue, causing tens of seconds of backlog.
+// the firmware's 12 ms raster (one update per raster at most). Without this
+// every slider tick was enqueued serially in the ApiService per-controller
+// queue, causing tens of seconds of backlog.
 const colorUpdateSender = createCoalescedSender(
   async ({ fadeMs, ...payload }) => {
     try {
@@ -52,7 +57,7 @@ const colorUpdateSender = createCoalescedSender(
       console.error("There was a problem with the color update:", error);
     }
   },
-  { minIntervalMs: 80, merge: mergeColorPayload },
+  { minIntervalMs: sliderRasterMs, merge: mergeColorPayload },
 );
 
 // Ignore device color echoes for this long after the last send activity:

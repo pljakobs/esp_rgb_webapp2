@@ -341,7 +341,10 @@
         "cyan": "Cian",
         "blue": "Azul",
         "magenta": "Magenta"
-      }
+      },
+      "defaultFade": "Default fade time (ms)",
+      "defaultFadeHint": "Applied to ordinary colour changes. 0 means an immediate step.",
+      "defaultFadeRange": "Valid range: 0-60000 ms"
     },
     "webappUpdate": {
       "title": "Actualización webapp",
@@ -374,6 +377,25 @@
     },
     "debugFunctions": {
       "title": "Funciones de depuración"
+    },
+    "configBackup": {
+      "title": "Configuration backups",
+      "description": "Snapshots stored on the controller. Restoring a snapshot queues it for the next boot and reboots the controller.",
+      "refresh": "Refresh",
+      "unavailable": "Backup list is not available on this controller.",
+      "differentVersion": "Different version",
+      "firmware": "Firmware",
+      "apiVersion": "API",
+      "schema": "Schema",
+      "restore": "Restore",
+      "empty": "No configuration backups yet.",
+      "restoreQueued": "Restore queued. The controller is rebooting.",
+      "unknownTime": "Unknown time",
+      "confirmTitle": "Restore configuration backup",
+      "confirmMessage": "Restore the snapshot from {time}? The controller will reboot.",
+      "confirmCrossGen": "This snapshot was created by firmware {fw} (API {api}) and may not be compatible with the running firmware. Restore it anyway? The controller will reboot.",
+      "forceRestore": "Force restore",
+      "id": "ID"
     }
   },
   "telemetryTable": {

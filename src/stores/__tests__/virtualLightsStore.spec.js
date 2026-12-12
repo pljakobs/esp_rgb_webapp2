@@ -240,7 +240,7 @@ describe("Controller-scoped virtual lights", () => {
     await store.load();
     expect(store.selectedId).toBe("desk");
     await store.sendColor({ raw: [0] });
-    expect(mocks.api.fetchApi).toHaveBeenCalledWith("color?light=3", { ip_address: "192.168.29.69" }, { method: "POST", body: { raw: [0], cmd: "fade", t: 100 } });
+    expect(mocks.api.fetchApi).toHaveBeenCalledWith("color?light=3", { ip_address: "192.168.29.69" }, { method: "POST", body: { raw: [0], cmd: "fade", t: 10 } });
     // Requested value is applied optimistically; the readback only
     // reconciles after the fade completes.
     expect(store.color).toEqual({ raw: [0] });
@@ -251,7 +251,7 @@ describe("Controller-scoped virtual lights", () => {
     configDataStore().data = { color: { default_fade_ms: 650 } };
     mocks.api.fetchApi.mockClear();
     await store.sendColor({ raw: [10] });
-    expect(mocks.api.fetchApi.mock.calls[0][2].body).toMatchObject({ cmd: "fade", t: 100 });
+    expect(mocks.api.fetchApi.mock.calls[0][2].body).toMatchObject({ cmd: "fade", t: 10 });
     await store.sendColor({ raw: [20] }, { final: true });
     const finalCall = mocks.api.fetchApi.mock.calls.find((call) => call[2]?.body?.raw?.[0] === 20);
     expect(finalCall[2].body).toMatchObject({ cmd: "fade", t: 650 });

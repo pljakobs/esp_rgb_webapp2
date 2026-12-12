@@ -1,4 +1,5 @@
 import { LIGHT_CHANNELS } from "./virtualLights";
+import { DEFAULT_RAW_MAX } from "./rawRange";
 
 export function isLightFavorite(preset, light = null) {
   if (!light) return preset.favorite === true;
@@ -23,14 +24,14 @@ export function withLightFavorite(preset, light, favorite) {
   };
 }
 
-export function presetColor(preset, light = null) {
+export function presetColor(preset, light = null, rawMax = DEFAULT_RAW_MAX) {
   if (preset.raw_channels?.length) {
     if (
       !light ||
       light.type !== preset.light_type ||
       preset.raw_channels.length !== LIGHT_CHANNELS[light.type]?.length ||
       preset.raw_channels.some(
-        (value) => !Number.isInteger(value) || value < 0 || value > 1023,
+        (value) => !Number.isInteger(value) || value < 0 || value > rawMax,
       )
     ) {
       throw new Error("This RAW preset requires a matching light profile.");
