@@ -56,7 +56,7 @@ describe("colorDataStore fade time selection", () => {
     expect(mocks.api.postColorData).toHaveBeenLastCalledWith({
       raw: { r: 512 },
       cmd: "fade",
-      t: 10,
+      t: 100,
     });
   });
 });

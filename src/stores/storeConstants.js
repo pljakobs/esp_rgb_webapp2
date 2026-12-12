@@ -49,3 +49,7 @@ export const requestTimeout = 6000;
 // glides instead of jumping, and superseding fades stay responsive.
 export const sliderFadeMs = 10;
 export const sliderRasterMs = 12;
+// Ordinary colour changes (presets, non-slider controls) on firmware that
+// does not advertise color.default_fade_ms keep the previous gentle fade
+// instead of inheriting the much shorter slider cadence.
+export const defaultFadeFallbackMs = 100;

@@ -1,5 +1,8 @@
 import { defineStore } from "pinia";
-import { storeStatus, sliderFadeMs } from "src/stores/storeConstants";
+import {
+  storeStatus,
+  defaultFadeFallbackMs,
+} from "src/stores/storeConstants";
 import { useControllersStore } from "src/stores/controllersStore";
 import { safeStringify } from "src/stores/storeHelpers";
 import { apiService } from "src/services/api.js";
@@ -53,14 +56,16 @@ export const configDataStore = defineStore("configDataStore", {
      * Controller-configured default fade time (milliseconds) that clients
      * must apply to ordinary color/brightness changes. Stored by the
      * firmware under color.default_fade_ms; falls back to the local
-     * sliderFadeMs constant when the controller does not provide one
-     * (pre-5.1 firmware). Explicit fades (user-specified transition times,
-     * e.g. scenes/animations) ignore this value.
+     * defaultFadeFallbackMs constant when the controller does not provide
+     * one (pre-5.1 firmware). Explicit fades (user-specified transition
+     * times, e.g. scenes/animations) ignore this value.
      * @returns {number}
      */
     defaultFadeMs(state) {
       const value = state.data?.color?.default_fade_ms;
-      return Number.isFinite(value) && value >= 0 ? value : sliderFadeMs;
+      return Number.isFinite(value) && value >= 0
+        ? value
+        : defaultFadeFallbackMs;
     },
   },
   actions: {
