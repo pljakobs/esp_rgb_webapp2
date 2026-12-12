@@ -31,8 +31,9 @@ const mergeColorPayload = (previous, next) => {
 
 // While a slider is dragged this keeps at most one POST in flight, drops
 // stale intermediate values and always sends the latest one, throttled to
-// ~12 updates/s. Without this every slider tick was enqueued serially in
-// the ApiService per-controller queue, causing tens of seconds of backlog.
+// the firmware's 12 ms raster (one update per raster at most). Without this
+// every slider tick was enqueued serially in the ApiService per-controller
+// queue, causing tens of seconds of backlog.
 const colorUpdateSender = createCoalescedSender(
   async ({ fadeMs, ...payload }) => {
     try {
