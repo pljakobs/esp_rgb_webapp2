@@ -9,6 +9,7 @@
       <HostnameCard />
       <SensorsCard v-if="showSensors" initially-collapsed />
       <SaveRestoreConfig />
+      <ConfigBackupCard />
       <DebugFunctionCard v-if="infoData.data?.app?.build_type === 'debug'" />
       <LogViewerCard v-if="infoData.data?.app?.build_type === 'debug'" />
     </div>
@@ -24,6 +25,7 @@ import FirmwareUpdateCard from "src/components/cards/FirmwareUpdateCard.vue";
 import WebappUpdateCard from "src/components/cards/WebappUpdateCard.vue";
 import LogViewerCard from "src/components/cards/LogViewerCard.vue";
 import SaveRestoreConfig from "src/components/SaveRestoreConfig.vue";
+import ConfigBackupCard from "src/components/cards/ConfigBackupCard.vue";
 import DebugFunctionCard from "src/components/cards/DebugFunctionCard.vue";
 import HostnameCard from "src/components/cards/HostnameCard.vue";
 import SensorsCard from "src/components/cards/SensorsCard.vue";
@@ -35,6 +37,7 @@ export default {
     WebappUpdateCard,
     DebugFunctionCard,
     SaveRestoreConfig,
+    ConfigBackupCard,
     LogViewerCard,
     HostnameCard,
     SensorsCard,

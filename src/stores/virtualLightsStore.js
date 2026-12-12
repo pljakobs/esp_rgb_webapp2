@@ -5,7 +5,7 @@ import { infoDataStore } from "./infoDataStore";
 import { apiService } from "src/services/api";
 import { supportsVirtualLights, lightProfile, validateLightConfiguration } from "src/services/virtualLights";
 import { createCoalescedSender } from "src/services/coalescedSender";
-import { sliderFadeMs } from "./storeConstants";
+import { sliderFadeMs, sliderRasterMs } from "./storeConstants";
 import { configDataStore } from "./configDataStore";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -171,7 +171,7 @@ export const useVirtualLightsStore = defineStore("virtualLights", {
             if (update.token === this.loadToken && this.enabled) this.error = error.message;
           }
         },
-        { minIntervalMs: 80 },
+        { minIntervalMs: sliderRasterMs },
       );
       return this._colorSender.send({ light, controller, token, body, fadeMs }, { immediate: options.final === true });
     },

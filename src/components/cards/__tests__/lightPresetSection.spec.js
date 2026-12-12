@@ -4,9 +4,12 @@ import { reactive } from "vue";
 import { Notify } from "quasar";
 import LightPresetSection from "../colorPickerSections/LightPresetSection.vue";
 
-const mocks = vi.hoisted(() => ({ presets: {} }));
+const mocks = vi.hoisted(() => ({ presets: {}, info: { data: { rgbww: { raw_max: 1023 } } } }));
 vi.mock("src/stores/lightPresetsStore", () => ({
   useLightPresetsStore: () => mocks.presets,
+}));
+vi.mock("src/stores/infoDataStore", () => ({
+  infoDataStore: () => mocks.info,
 }));
 vi.mock("quasar", async (original) => ({
   ...(await original()),

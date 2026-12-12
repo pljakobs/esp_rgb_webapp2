@@ -62,10 +62,15 @@
 import { computed, ref } from "vue";
 import { colors, Notify } from "quasar";
 import { useLightPresetsStore } from "src/stores/lightPresetsStore";
+import { infoDataStore } from "src/stores/infoDataStore";
+import { rawMaxFromInfo } from "src/services/rawRange";
 import { isLightFavorite, presetColor } from "src/services/lightPresets";
 
 const props = defineProps({ favoritesOnly: Boolean });
 const presets = useLightPresetsStore();
+const infoData = infoDataStore();
+// RAW range for swatch normalisation; the controller advertises it in /info.
+const rawMax = computed(() => rawMaxFromInfo(infoData.data));
 const name = ref("");
 const shown = computed(() =>
   props.favoritesOnly ? presets.favorites : presets.presets,
@@ -73,7 +78,7 @@ const shown = computed(() =>
 const favorite = (preset) => isLightFavorite(preset, presets.light);
 const compatible = (preset) => {
   try {
-    presetColor(preset, presets.light);
+    presetColor(preset, presets.light, rawMax.value);
     return true;
   } catch {
     return false;
@@ -81,18 +86,18 @@ const compatible = (preset) => {
 };
 const swatch = (preset) => {
   if (!compatible(preset)) return "#aaa";
-  const color = presetColor(preset, presets.light);
+  const color = presetColor(preset, presets.light, rawMax.value);
   if (color.hsv) {
     const { r, g, b } = colors.hsvToRgb(color.hsv);
     return `rgb(${r},${g},${b})`;
   }
   const raw = color.raw;
   if (Array.isArray(raw)) {
-    const level = Math.round((Math.max(...raw) * 255) / 1023);
+    const level = Math.round((Math.max(...raw) * 255) / rawMax.value);
     return `rgb(${level},${level},${level})`;
   }
-  const white = (((raw.ww ?? 0) + (raw.cw ?? 0)) * 255) / 1023;
-  return `rgb(${["r", "g", "b"].map((channel) => Math.min(255, Math.round((raw[channel] * 255) / 1023 + white))).join(",")})`;
+  const white = (((raw.ww ?? 0) + (raw.cw ?? 0)) * 255) / rawMax.value;
+  return `rgb(${["r", "g", "b"].map((channel) => Math.min(255, Math.round((raw[channel] * 255) / rawMax.value + white))).join(",")})`;
 };
 const perform = async (operation) => {
   try {

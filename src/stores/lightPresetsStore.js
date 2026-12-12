@@ -10,6 +10,8 @@ import { useAppDataStore } from "./appDataStore";
 import { useControllersStore } from "./controllersStore";
 import { useVirtualLightsStore } from "./virtualLightsStore";
 import { configDataStore } from "./configDataStore";
+import { infoDataStore } from "./infoDataStore";
+import { rawMaxFromInfo } from "src/services/rawRange";
 
 const unwrap = ({ jsonData, error }) => {
   if (error || jsonData?.success === false) {
@@ -34,6 +36,10 @@ export const useLightPresetsStore = defineStore("lightPresets", {
       return this.presets.filter((preset) =>
         isLightFavorite(preset, this.light),
       );
+    },
+    /** RAW channel maximum advertised by the current controller. */
+    rawMax() {
+      return rawMaxFromInfo(infoDataStore().data);
     },
   },
   actions: {
@@ -102,8 +108,8 @@ export const useLightPresetsStore = defineStore("lightPresets", {
             ? saved.light_type !== preset.light_type ||
               JSON.stringify(saved.raw_channels) !==
                 JSON.stringify(preset.raw_channels)
-            : JSON.stringify(presetColor(saved)) !==
-              JSON.stringify(presetColor(preset)))
+            : JSON.stringify(presetColor(saved, null, this.rawMax)) !==
+              JSON.stringify(presetColor(preset, null, this.rawMax)))
         ) {
           throw new Error(
             "Preset readback did not match; the controller may need newer firmware.",
@@ -153,7 +159,7 @@ export const useLightPresetsStore = defineStore("lightPresets", {
             ? { raw_channels: color.raw, light_type: source.type }
             : { color }),
         };
-        presetColor(preset, light);
+        presetColor(preset, light, this.rawMax);
         return withLightFavorite(preset, light, favorite);
       });
     },
@@ -170,7 +176,7 @@ export const useLightPresetsStore = defineStore("lightPresets", {
           throw new Error("Controller returned invalid preset data.");
         const preset = data.presets.find((item) => item.id === id);
         if (!preset) throw new Error("Preset no longer exists.");
-        const color = presetColor(preset, context.light);
+        const color = presetColor(preset, context.light, this.rawMax);
         let target = {};
         if (context.light) {
           const config = unwrap(await apiService.getConfig(context.controller));

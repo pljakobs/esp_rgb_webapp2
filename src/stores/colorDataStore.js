@@ -1,5 +1,9 @@
 import { defineStore } from "pinia";
-import { storeStatus, sliderFadeMs } from "./storeConstants";
+import {
+  storeStatus,
+  sliderFadeMs,
+  sliderRasterMs,
+} from "./storeConstants";
 import { useControllersStore } from "./controllersStore";
 import { configDataStore } from "./configDataStore";
 import useWebSocket from "src/services/websocket.js";
@@ -52,7 +56,7 @@ const colorUpdateSender = createCoalescedSender(
       console.error("There was a problem with the color update:", error);
     }
   },
-  { minIntervalMs: 80, merge: mergeColorPayload },
+  { minIntervalMs: sliderRasterMs, merge: mergeColorPayload },
 );
 
 // Ignore device color echoes for this long after the last send activity:

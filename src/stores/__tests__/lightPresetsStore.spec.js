@@ -148,7 +148,7 @@ describe("Controller-local per-light presets", () => {
     await store.apply("preset");
     // No controller-provided default fade: falls back to sliderFadeMs.
     expect(apiService.setColor).toHaveBeenCalledWith(
-      { ...color, cmd: "fade", t: 100, light: 9, light_id: "uuid" },
+      { ...color, cmd: "fade", t: 10, light: 9, light_id: "uuid" },
       { ip_address: "device" },
     );
   });

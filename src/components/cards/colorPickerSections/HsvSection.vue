@@ -62,6 +62,8 @@ import { ref, watch, computed } from "vue";
 import { colors, QScrollArea } from "quasar";
 import { useColorDataStore } from "src/stores/colorDataStore";
 import { configDataStore } from "src/stores/configDataStore";
+import { infoDataStore } from "src/stores/infoDataStore";
+import { rawMaxFromInfo } from "src/services/rawRange";
 import LightControlSlider from "src/components/LightControlSlider.vue";
 
 const { hexToRgb, rgbToHsv, rgbToHex, hsvToRgb } = colors;
@@ -98,6 +100,10 @@ export default {
     const currentHsv = ref({ h: 0, s: 0, v: 0 });
     const colorStore = useColorDataStore();
     const configData = configDataStore();
+    const infoData = infoDataStore();
+    // RAW range advertised by the controller, used for single-channel
+    // profiles where brightness maps directly onto a RAW value.
+    const rawMax = computed(() => rawMaxFromInfo(infoData.data));
     const scrollContainer = computed(() => !props.isDialog && props.cardHeight === "auto" ? "div" : QScrollArea);
     const scrollStyle = computed(() => scrollContainer.value === "div" ? undefined : { height: props.isDialog ? props.dialogHeight : props.cardHeight });
 
@@ -144,7 +150,7 @@ export default {
             const rgb = hsvToRgb(newValue.hsv);
             internalColor.value = rgbToHex(rgb);
           } else if (props.profile?.channels.length === 1 && Array.isArray(newValue?.raw)) {
-            brightness.value = (newValue.raw[0] ?? 0) * 100 / 1023;
+            brightness.value = (newValue.raw[0] ?? 0) * 100 / rawMax.value;
           }
           if (newValue?.hsv?.ct !== undefined) {
             ct.value = Math.max(minCt.value, Math.min(maxCt.value, newValue.hsv.ct));
@@ -172,7 +178,7 @@ export default {
       ) {
         try {
           if (props.profile?.channels.length === 1 && Array.isArray(props.modelValue.raw)) {
-            emit("update:modelValue", { raw: [Math.round(brightness.value * 1023 / 100)] }, { final });
+            emit("update:modelValue", { raw: [Math.round(brightness.value * rawMax.value / 100)] }, { final });
             return;
           }
           const hsv = props.profile && !props.profile.rgb
