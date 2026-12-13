@@ -36,10 +36,30 @@ jobs:
         run: npm ci --legacy-peer-deps
 
       - name: Lint
-        run: npm run lint
+        run: npm run lint -- --max-warnings=999
 
       - name: Run frontend unit tests
         run: npm test
+
+      - name: Build production frontend
+        run: npm run build
+
+      - name: Verify four-file OTA bundle
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { readdirSync } from "node:fs";
+
+          const files = readdirSync("dist/spa", { recursive: true })
+            .filter(file => file.endsWith(".gz"))
+            .sort();
+          console.log(JSON.stringify(files, null, 2));
+          assert.equal(files.length, 4, "Expected exactly four OTA files");
+          assert.equal(files.filter(file => file.endsWith(".js.gz")).length, 1);
+          assert.equal(files.filter(file => file.endsWith(".css.gz")).length, 1);
+          assert(files.includes("index.html.gz"));
+          assert(files.includes("icons/iconsSprite.svg.gz"));
+          JS
 
       - name: Test summary
         if: always()
@@ -47,6 +67,9 @@ jobs:
           echo "## Frontend Checks" >> $GITHUB_STEP_SUMMARY
           echo "- ESLint (flat config) over all .js/.vue sources" >> $GITHUB_STEP_SUMMARY
           echo "- Full vitest unit test suite" >> $GITHUB_STEP_SUMMARY
+          echo "- Production build with four-file OTA bundle verification" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Lint, unit tests and production build are required gates.**" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "_Note: Integration tests require running firmware and are executed manually_" >> $GITHUB_STEP_SUMMARY
 

@@ -267,9 +267,12 @@
       "spreadSpectrumMode": "Modo spread spectrum",
       "width": "Ancho (%)",
       "subsampling": "Submuestreo",
+      "gate": "Umbral de brillo (%)",
+      "gateTooltip": "Pausa el barrido de frecuencia del espectro ensanchado mientras algún canal encendido esté por debajo de este porcentaje. Los cambios de frecuencia pueden causar fallos visibles con brillo bajo, donde la energía EMI ya es baja. 0 = barrer siempre (sin umbral).",
       "phaseShift": "Ajustes desfase",
       "phaseShiftMode": "Modo desfase",
-      "resetChanges": "Restablecer todos los cambios"
+      "resetChanges": "Restablecer todos los cambios",
+      "gateRequires": "The spread-spectrum brightness gate requires firmware {version} or newer."
     },
     "colorModel": {
       "title": "Configuración de luces",
@@ -350,7 +353,11 @@
         "cyan": "Cian",
         "blue": "Azul",
         "magenta": "Magenta"
-      }
+      },
+      "defaultFade": "Default fade time (ms)",
+      "defaultFadeHint": "Applied to ordinary colour changes. 0 means an immediate step.",
+      "defaultFadeRange": "Valid range: 0-60000 ms",
+      "defaultFadeRequires": "Default fade time requires firmware {version} or newer."
     },
     "webappUpdate": {
       "title": "Actualización webapp",
@@ -383,6 +390,34 @@
     },
     "debugFunctions": {
       "title": "Funciones de depuración"
+    },
+    "configBackup": {
+      "title": "Backups on the controller",
+      "description": "Snapshots stored in the controller's ConfigDB. Restoring one queues it for the next boot and reboots the controller; the current configuration is saved as a rescue snapshot first.",
+      "refresh": "Refresh",
+      "unavailable": "Backup list is not available on this controller.",
+      "differentVersion": "Different version",
+      "firmware": "Firmware",
+      "apiVersion": "API",
+      "schema": "Schema",
+      "restore": "Restore",
+      "empty": "No configuration backups yet.",
+      "restoreQueued": "Restore queued. The controller is rebooting.",
+      "unknownTime": "Unknown time",
+      "confirmTitle": "Restore configuration backup",
+      "confirmMessage": "Restore the snapshot from {time}? The controller will reboot.",
+      "confirmCrossGen": "This snapshot was created by firmware {fw} (API {api}) and may not be compatible with the running firmware. Restore it anyway? The controller will reboot.",
+      "forceRestore": "Force restore",
+      "id": "ID",
+      "requiresFirmware": "On-controller backups require firmware {version} or newer."
+    },
+    "saveRestoreConfig": {
+      "title": "Save / restore configuration",
+      "fileTitle": "Configuration file (your computer)",
+      "fileDescription": "Download the running configuration as a file, or upload a saved file to replace the controller configuration.",
+      "download": "Download file",
+      "upload": "Choose file",
+      "apply": "Apply configuration file"
     }
   },
   "telemetryTable": {

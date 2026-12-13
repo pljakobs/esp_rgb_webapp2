@@ -23,7 +23,18 @@ export const useRuntimeHistoryStore = defineStore("runtimeHistory", {
       const controllers = useControllersStore();
       const applyRuntimeUpdate = (params) => {
         if (!params || typeof params !== "object") return;
-        if (controllers.isControllerLoading) return;
+
+        const socketUrl = ws.url?.value ?? "";
+        const socketHost = socketUrl
+          .replace(/^wss?:\/\//, "")
+          .replace(/\/.*$/, "");
+        const controller =
+          controllers.data.find(
+            (entry) => String(entry.ip_address) === socketHost,
+          ) || controllers.currentController;
+        const controllerKey = controller
+          ? `${controller.id ?? ""}|${controller.ip_address ?? controller.hostname ?? ""}`
+          : socketHost;
 
         const mergedRuntime = {
           ...this.runtime,
@@ -45,13 +56,10 @@ export const useRuntimeHistoryStore = defineStore("runtimeHistory", {
 
         this.runtime = mergedRuntime;
         if (Number.isFinite(mergedRuntime.heap_free)) {
-          const controller = controllers.currentController;
           this.heapHistory.push({
             ts: Date.now(),
             val: mergedRuntime.heap_free,
-            controllerKey: controller
-              ? `${controller.id ?? ""}|${controller.ip_address ?? controller.hostname ?? ""}`
-              : "",
+            controllerKey,
           });
           if (this.heapHistory.length > MAX_HEAP_SAMPLES) {
             this.heapHistory.shift();

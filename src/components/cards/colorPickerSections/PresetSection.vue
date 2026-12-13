@@ -176,8 +176,10 @@ export default {
             },
           });
         } else {
-          // Normal mode - emit immediately
-          emit("update:modelValue", { ...preset.color });
+          // Normal mode - emit immediately. A preset click is a single
+          // authoritative change: mark it final so it bypasses the drag
+          // throttle and uses the controller's default fade time.
+          emit("update:modelValue", { ...preset.color }, { final: true });
         }
       } catch (error) {
         console.error("Error handling preset click:", error);

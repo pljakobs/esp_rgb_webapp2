@@ -3,14 +3,17 @@
  * Based on app-data.cfgdb and defs.cfgdb schemas
  */
 import { LIGHT_CHANNELS } from "./virtualLights";
+import { DEFAULT_RAW_MAX } from "./rawRange";
 
 /**
  * Validates and coerces a preset to match the firmware schema
  * @param {Object} preset - The preset to validate
+ * @param {number} [rawMax=DEFAULT_RAW_MAX] - Inclusive RAW channel maximum
+ *   advertised by the controller (rgbww.raw_max in /info).
  * @returns {Object} - Validated and coerced preset
  * @throws {Error} - If validation fails
  */
-export function validatePreset(preset) {
+export function validatePreset(preset, rawMax = DEFAULT_RAW_MAX) {
   if (!preset || typeof preset !== "object") {
     throw new Error("Preset must be an object");
   }
@@ -43,9 +46,9 @@ export function validatePreset(preset) {
   if (indexed) {
     if (
       validated.raw_channels.length !== LIGHT_CHANNELS[validated.light_type]?.length ||
-      validated.raw_channels.some((value) => !Number.isInteger(value) || value < 0 || value > 1023)
+      validated.raw_channels.some((value) => !Number.isInteger(value) || value < 0 || value > rawMax)
     ) {
-      throw new Error("Indexed RAW preset requires a matching light_type and integer channel values from 0 to 1023");
+      throw new Error(`Indexed RAW preset requires a matching light_type and integer channel values from 0 to ${rawMax}`);
     }
     validated.raw_channels = [...validated.raw_channels];
   }
@@ -264,9 +267,11 @@ export function validateHSV(hsv) {
 /**
  * Validates raw color values
  * @param {Object} raw - Raw color object
+ * @param {number} [rawMax=DEFAULT_RAW_MAX] - Inclusive RAW channel maximum
+ *   advertised by the controller.
  * @returns {Object} - Validated raw color
  */
-export function validateRaw(raw) {
+export function validateRaw(raw, rawMax = DEFAULT_RAW_MAX) {
   // Validate required fields
   if (raw.r === undefined || raw.r === null) {
     throw new Error("Raw color must have r, g, and b");
@@ -280,22 +285,22 @@ export function validateRaw(raw) {
 
   const validated = {};
 
-  // All values must be integers within range 0-1023
+  // All values must be integers within range 0..rawMax
   validated.r = Math.floor(Number(raw.r));
-  validated.r = Math.max(0, Math.min(1023, validated.r));
+  validated.r = Math.max(0, Math.min(rawMax, validated.r));
 
   validated.g = Math.floor(Number(raw.g));
-  validated.g = Math.max(0, Math.min(1023, validated.g));
+  validated.g = Math.max(0, Math.min(rawMax, validated.g));
 
   validated.b = Math.floor(Number(raw.b));
-  validated.b = Math.max(0, Math.min(1023, validated.b));
+  validated.b = Math.max(0, Math.min(rawMax, validated.b));
 
   // Optional ww and cw default to 0
   validated.ww = raw.ww !== undefined ? Math.floor(Number(raw.ww)) : 0;
-  validated.ww = Math.max(0, Math.min(1023, validated.ww));
+  validated.ww = Math.max(0, Math.min(rawMax, validated.ww));
 
   validated.cw = raw.cw !== undefined ? Math.floor(Number(raw.cw)) : 0;
-  validated.cw = Math.max(0, Math.min(1023, validated.cw));
+  validated.cw = Math.max(0, Math.min(rawMax, validated.cw));
 
   return validated;
 }

@@ -409,7 +409,10 @@ export default {
     };
 
     const setColor = (preset) => {
-      emit("update:modelValue", { ...preset.color });
+      // A preset click is a single authoritative change, not a slider drag:
+      // mark it final so it bypasses the drag throttle and uses the
+      // controller's default fade time.
+      emit("update:modelValue", { ...preset.color }, { final: true });
     };
 
     const activateScene = (scene) => {

@@ -30,13 +30,39 @@
         "
       />
     </q-card-section>
+
+    <q-card-section v-if="defaultFadeSupported" class="q-pt-none">
+      <q-input
+        v-model.number="defaultFadeMs"
+        type="number"
+        :label="$t('cards.transitionMode.defaultFade')"
+        :min="0"
+        :max="60000"
+        :error="!defaultFadeValid"
+        :error-message="$t('cards.transitionMode.defaultFadeRange')"
+        :hint="$t('cards.transitionMode.defaultFadeHint')"
+        style="width: 240px"
+        @change="applyDefaultFade"
+      />
+    </q-card-section>
+    <q-card-section v-else-if="defaultFadeUnsupported" class="q-pt-none">
+      <div class="text-caption text-grey-7">
+        {{
+          $t("cards.transitionMode.defaultFadeRequires", {
+            version: defaultFadeMinimum,
+          })
+        }}
+      </div>
+    </q-card-section>
   </MyCard>
 </template>
 
 <script>
-import { ref, watch, onMounted } from "vue";
+import { ref, computed, watch, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { configDataStore } from "src/stores/configDataStore";
+import { storeStatus } from "src/stores/storeConstants";
+import { firmwareFeatureMinimums } from "src/services/firmwareFeatures";
 import ColorSlider from "src/components/ColorSlider.vue";
 import MyCard from "src/components/myCard.vue";
 
@@ -109,6 +135,55 @@ export default {
       },
     ]);
 
+    // The controller stores the default fade time under
+    // color.default_fade_ms. Pre-5.1 firmware does not know the key, and
+    // writing unknown ConfigDB keys is destructive on some firmware paths,
+    // so the control is only shown (and the key only written) when the
+    // fetched config actually reports it.
+    const defaultFadeSupported = computed(() =>
+      Object.prototype.hasOwnProperty.call(
+        configData.data.color ?? {},
+        "default_fade_ms",
+      ),
+    );
+    // Config data starts out mostly empty, so only call the feature missing
+    // once the controller has actually answered. Showing the requirement
+    // instead of silently hiding the control tells users why it is gone.
+    const defaultFadeUnsupported = computed(
+      () =>
+        configData.status === storeStatus.READY &&
+        !defaultFadeSupported.value,
+    );
+    const defaultFadeMinimum = firmwareFeatureMinimums.defaultFade;
+    const defaultFadeMs = ref(configData.data.color?.default_fade_ms ?? 0);
+    const defaultFadeValid = computed(
+      () =>
+        Number.isInteger(defaultFadeMs.value) &&
+        defaultFadeMs.value >= 0 &&
+        defaultFadeMs.value <= 60000,
+    );
+
+    const applyDefaultFade = async () => {
+      if (!defaultFadeSupported.value || !defaultFadeValid.value) {
+        return;
+      }
+      if (defaultFadeMs.value === configData.data.color.default_fade_ms) {
+        return;
+      }
+      await configData.updateData("color.default_fade_ms", defaultFadeMs.value);
+    };
+
+    // The config may arrive after this card mounts; keep the field in sync
+    // until the user edits it.
+    watch(
+      () => configData.data.color?.default_fade_ms,
+      (value) => {
+        if (Number.isInteger(value)) {
+          defaultFadeMs.value = value;
+        }
+      },
+    );
+
     const updateColorSlider = (model, value) => {
       console.log("update for", model);
       console.log("new value", value);
@@ -143,6 +218,7 @@ export default {
       colorGains.value.forEach((gain) => {
         gain.value = configData.data.color.hsv[gain.model.split(".").pop()];
       });
+      defaultFadeMs.value = configData.data.color?.default_fade_ms ?? 0;
     });
 
     return {
@@ -151,6 +227,12 @@ export default {
       colorGains,
       updateColorSlider,
       updateTransitionMode,
+      defaultFadeSupported,
+      defaultFadeUnsupported,
+      defaultFadeMinimum,
+      defaultFadeMs,
+      defaultFadeValid,
+      applyDefaultFade,
     };
   },
 };

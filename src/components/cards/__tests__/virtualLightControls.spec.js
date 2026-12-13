@@ -442,3 +442,71 @@ describe("Profile-specific color controls", () => {
     wrapper.unmount();
   });
 });
+
+describe("Spread spectrum brightness gate", () => {
+  const gateInput = (wrapper) =>
+    wrapper.find('q-input-stub[label="cards.controllerConfig.gate"]');
+
+  afterEach(() => {
+    delete mocks.config.data.hardware.pwm.spreadSpectrum.gate;
+  });
+
+  it("hides the gate input and never writes the key on pre-gate firmware", async () => {
+    const wrapper = mount(ControllerConfigCard, { global, props: { pwmOnly: true } });
+    expect(wrapper.vm.spreadSpectrumGateSupported).toBe(false);
+    expect(gateInput(wrapper).exists()).toBe(false);
+    // even a locally changed gate value must never reach the device config
+    wrapper.vm.pwmSpreadSpectrumGate = 50;
+    await wrapper.vm.applyAllAndRestart();
+    expect(mocks.config.updateMultipleData).not.toHaveBeenCalled();
+    expect(mocks.restart).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it("shows the gate input when the device reports the field and writes only the gate", async () => {
+    mocks.config.data.hardware.pwm.spreadSpectrum.gate = 30;
+    const wrapper = mount(ControllerConfigCard, { global, props: { pwmOnly: true } });
+    expect(wrapper.vm.spreadSpectrumGateSupported).toBe(true);
+    expect(gateInput(wrapper).exists()).toBe(true);
+    expect(wrapper.vm.pwmSpreadSpectrumGate).toBe(30);
+    wrapper.vm.pwmSpreadSpectrumGate = 0; // 0 = ungated must be a writable value
+    await wrapper.vm.applyAllAndRestart();
+    expect(mocks.config.updateMultipleData).toHaveBeenCalledWith(
+      { "hardware.pwm.spreadSpectrum.gate": 0 },
+      true,
+    );
+    expect(mocks.restart).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+
+  it("disables the gate input while spread spectrum mode is OFF", async () => {
+    mocks.config.data.hardware.pwm.spreadSpectrum.gate = 30;
+    const wrapper = mount(ControllerConfigCard, { global, props: { pwmOnly: true } });
+    expect(gateInput(wrapper).attributes("disable")).toBe("false");
+    wrapper.vm.pwmSpreadSpectrumMode = "OFF";
+    await wrapper.vm.$nextTick();
+    expect(gateInput(wrapper).attributes("disable")).toBe("true");
+    wrapper.unmount();
+  });
+
+  it("enforces the 0-100 bounds before applying", async () => {
+    mocks.config.data.hardware.pwm.spreadSpectrum.gate = 30;
+    const wrapper = mount(ControllerConfigCard, { global, props: { pwmOnly: true } });
+    for (const bad of [-1, 101, 12.5]) {
+      wrapper.vm.pwmSpreadSpectrumGate = bad;
+      await flushPromises();
+      expect(wrapper.vm.pwmSpreadSpectrumGateValid).toBe(false);
+      expect(wrapper.vm.pwmConfigValid).toBe(false);
+    }
+    await wrapper.vm.applyAllAndRestart();
+    expect(mocks.config.updateMultipleData).not.toHaveBeenCalled();
+    expect(mocks.restart).not.toHaveBeenCalled();
+    for (const good of [0, 100]) {
+      wrapper.vm.pwmSpreadSpectrumGate = good;
+      await flushPromises();
+      expect(wrapper.vm.pwmSpreadSpectrumGateValid).toBe(true);
+      expect(wrapper.vm.pwmConfigValid).toBe(true);
+    }
+    wrapper.unmount();
+  });
+});

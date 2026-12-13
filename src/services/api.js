@@ -1027,6 +1027,18 @@ export class ApiService {
     });
   }
 
+  async getConfigBackups(controller = null) {
+    return this.fetchApi("config/backups", controller);
+  }
+
+  async restoreConfigBackup(id, options = {}, controller = null) {
+    const { force = false, reboot = true } = options;
+    return this.fetchApi("config/backups/restore", controller, {
+      method: "POST",
+      body: { id, force, reboot },
+    });
+  }
+
   // Legacy method support
   async getDataFromController(ipAddress, options = {}) {
     const controller = { ip_address: ipAddress };

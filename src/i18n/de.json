@@ -267,9 +267,12 @@
       "spreadSpectrumMode": "Spread-Spectrum-Modus",
       "width": "Breite (%)",
       "subsampling": "Unterabtastung",
+      "gate": "Helligkeits-Schwelle (%)",
+      "gateTooltip": "Pausiert den Spread-Spectrum-Frequenzdurchlauf, solange ein aktiver Kanal unter diesen Prozentwert gedimmt ist. Frequenzwechsel können bei geringer Helligkeit sichtbare Störungen verursachen, während die EMV-Energie dort ohnehin gering ist. 0 = immer durchlaufen (ohne Schwelle).",
       "phaseShift": "Phasenverschiebungs-Einstellungen",
       "phaseShiftMode": "Phasenverschiebungsmodus",
-      "resetChanges": "Alle Änderungen zurücksetzen"
+      "resetChanges": "Alle Änderungen zurücksetzen",
+      "gateRequires": "Die Spread-Spectrum-Helligkeitsschwelle erfordert Firmware {version} oder neuer."
     },
     "colorModel": {
       "title": "Leuchtenkonfiguration",
@@ -350,7 +353,11 @@
         "cyan": "Cyan",
         "blue": "Blau",
         "magenta": "Magenta"
-      }
+      },
+      "defaultFade": "Default fade time (ms)",
+      "defaultFadeHint": "Applied to ordinary colour changes. 0 means an immediate step.",
+      "defaultFadeRange": "Valid range: 0-60000 ms",
+      "defaultFadeRequires": "Die Standard-Überblendzeit erfordert Firmware {version} oder neuer."
     },
     "webappUpdate": {
       "title": "Webapp-Update",
@@ -383,6 +390,34 @@
     },
     "debugFunctions": {
       "title": "Debug-Funktionen"
+    },
+    "configBackup": {
+      "title": "Sicherungen auf dem Controller",
+      "description": "Snapshots in der ConfigDB des Controllers. Beim Wiederherstellen wird der Snapshot für den nächsten Start vorgemerkt und der Controller neu gestartet; die aktuelle Konfiguration wird vorher als Rettungs-Snapshot gesichert.",
+      "refresh": "Refresh",
+      "unavailable": "Backup list is not available on this controller.",
+      "differentVersion": "Different version",
+      "firmware": "Firmware",
+      "apiVersion": "API",
+      "schema": "Schema",
+      "restore": "Restore",
+      "empty": "No configuration backups yet.",
+      "restoreQueued": "Restore queued. The controller is rebooting.",
+      "unknownTime": "Unknown time",
+      "confirmTitle": "Restore configuration backup",
+      "confirmMessage": "Restore the snapshot from {time}? The controller will reboot.",
+      "confirmCrossGen": "This snapshot was created by firmware {fw} (API {api}) and may not be compatible with the running firmware. Restore it anyway? The controller will reboot.",
+      "forceRestore": "Force restore",
+      "id": "ID",
+      "requiresFirmware": "Sicherungen auf dem Controller erfordern Firmware {version} oder neuer."
+    },
+    "saveRestoreConfig": {
+      "title": "Konfiguration speichern / wiederherstellen",
+      "fileTitle": "Konfigurationsdatei (dein Rechner)",
+      "fileDescription": "Die laufende Konfiguration als Datei herunterladen oder eine gespeicherte Datei hochladen, um die Controller-Konfiguration zu ersetzen.",
+      "download": "Datei herunterladen",
+      "upload": "Datei wählen",
+      "apply": "Konfigurationsdatei anwenden"
     }
   },
   "telemetryTable": {

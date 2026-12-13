@@ -1,6 +1,12 @@
 <template>
-  <MyCard icon="save_outlined" title="save / restore configuration">
+  <MyCard icon="save_outlined" :title="$t('cards.saveRestoreConfig.title')">
     <q-card-section>
+      <div class="text-subtitle2">
+        {{ $t("cards.saveRestoreConfig.fileTitle") }}
+      </div>
+      <div class="text-caption text-grey-7 q-mb-md">
+        {{ $t("cards.saveRestoreConfig.fileDescription") }}
+      </div>
       <div class="button-group">
         <q-btn
           color="primary"
@@ -10,7 +16,7 @@
         >
           <div class="row items-center no-wrap q-gutter-sm">
             <svgIcon name="cloud_download" size="20px" />
-            <span>Save</span>
+            <span>{{ $t("cards.saveRestoreConfig.download") }}</span>
           </div>
         </q-btn>
         <q-btn
@@ -21,7 +27,7 @@
         >
           <div class="row items-center no-wrap q-gutter-sm">
             <svgIcon name="cloud_upload" size="20px" />
-            <span>Restore</span>
+            <span>{{ $t("cards.saveRestoreConfig.upload") }}</span>
           </div>
         </q-btn>
       </div>
@@ -35,13 +41,22 @@
       <div v-if="fileContent" class="scrollable-text">
         <pre>{{ fileContent }}</pre>
         <q-btn
-          label="Upload Configuration"
+          :label="$t('cards.saveRestoreConfig.apply')"
           color="primary"
           class="q-mt-md"
           @click="uploadConfig"
         />
       </div>
     </q-card-section>
+
+    <q-separator />
+
+    <q-card-section class="q-pb-none">
+      <div class="text-subtitle2">
+        {{ $t("cards.configBackup.title") }}
+      </div>
+    </q-card-section>
+    <ConfigBackupSection />
   </MyCard>
 </template>
 
@@ -53,10 +68,12 @@ import { useVirtualLightsStore } from "src/stores/virtualLightsStore";
 import { isDemoMode } from "src/services/demoMode";
 import { Notify } from "quasar";
 import MyCard from "src/components/myCard.vue";
+import ConfigBackupSection from "src/components/cards/ConfigBackupSection.vue";
 
 export default {
   components: {
     MyCard,
+    ConfigBackupSection,
   },
   setup() {
     const controllers = useControllersStore();

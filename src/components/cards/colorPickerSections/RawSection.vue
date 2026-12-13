@@ -42,6 +42,8 @@ import { QScrollArea } from "quasar";
 import { useI18n } from "vue-i18n";
 import LightControlSlider from "src/components/LightControlSlider.vue";
 import { useColorDataStore } from "src/stores/colorDataStore";
+import { infoDataStore } from "src/stores/infoDataStore";
+import { rawMaxFromInfo } from "src/services/rawRange";
 
 export default {
   components: {
@@ -74,6 +76,10 @@ export default {
   setup(props, { emit }) {
     const { t } = useI18n();
     const colorStore = useColorDataStore();
+    const infoData = infoDataStore();
+    // Full RAW range advertised by the controller (0..raw_max). Falls back
+    // to the classic 10-bit range on firmware that does not advertise one.
+    const rawMax = computed(() => rawMaxFromInfo(infoData.data));
     const scrollContainer = computed(() => !props.isDialog && props.cardHeight === "auto" ? "div" : QScrollArea);
     const scrollStyle = computed(() => scrollContainer.value === "div" ? undefined : { height: props.isDialog ? props.dialogHeight : props.cardHeight });
 
@@ -114,7 +120,7 @@ export default {
           key: index,
           label: channel === "ww" ? t("colorSliders.warmWhite") : channel === "cw" ? t("colorSliders.coldWhite") : t("color.brightness"),
           model: internalRaw.value[index] ?? 0,
-          min: 0, max: 1023, color: channel === "ww" ? "yellow" : channel === "cw" ? "cyan" : "grey",
+          min: 0, max: rawMax.value, color: channel === "ww" ? "yellow" : channel === "cw" ? "cyan" : "grey",
         }));
       }
       return [
@@ -123,7 +129,7 @@ export default {
         label: t("colorSliders.red"),
         model: internalRaw.value.r ?? 0,
         min: 0,
-        max: 1023,
+        max: rawMax.value,
         color: "red",
       },
       {
@@ -131,7 +137,7 @@ export default {
         label: t("colorSliders.green"),
         model: internalRaw.value.g ?? 0,
         min: 0,
-        max: 1023,
+        max: rawMax.value,
         color: "green",
       },
       {
@@ -139,7 +145,7 @@ export default {
         label: t("colorSliders.blue"),
         model: internalRaw.value.b ?? 0,
         min: 0,
-        max: 1023,
+        max: rawMax.value,
         color: "blue",
       },
       {
@@ -147,7 +153,7 @@ export default {
         label: t("colorSliders.warmWhite"),
         model: internalRaw.value.ww ?? 0,
         min: 0,
-        max: 1023,
+        max: rawMax.value,
         color: "yellow",
       },
       {
@@ -155,7 +161,7 @@ export default {
         label: t("colorSliders.coldWhite"),
         model: internalRaw.value.cw ?? 0,
         min: 0,
-        max: 1023,
+        max: rawMax.value,
         color: "cyan",
       },
       ].filter((slider) => !props.profile || props.profile.channels.includes(slider.key));
