@@ -4,19 +4,29 @@ import { flushPromises, mount } from "@vue/test-utils";
 const mocks = vi.hoisted(() => ({
   api: { getConfigBackups: vi.fn(), restoreConfigBackup: vi.fn() },
   dialog: vi.fn(),
+  controllers: { currentController: { ip_address: "192.0.2.1" } },
+  info: { data: { app: { git_version: "V5.1.0-46-develop" } } },
 }));
 
 vi.mock("src/services/api.js", () => ({ apiService: mocks.api }));
-vi.mock("src/components/myCard.vue", () => ({
-  default: { props: ["title"], template: "<div><slot /></div>" },
+vi.mock("src/stores/controllersStore", () => ({
+  useControllersStore: () => mocks.controllers,
 }));
-vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key) => key }) }));
+vi.mock("src/stores/infoDataStore", () => ({
+  infoDataStore: () => mocks.info,
+}));
+vi.mock("vue-i18n", () => ({
+  useI18n: () => ({
+    t: (key, params) =>
+      params?.version ? `${key} ${params.version}` : key,
+  }),
+}));
 vi.mock("quasar", async (original) => ({
   ...(await original()),
   Dialog: { create: mocks.dialog },
 }));
 
-import ConfigBackupCard from "../ConfigBackupCard.vue";
+import ConfigBackupSection from "../ConfigBackupSection.vue";
 
 const backup = {
   id: "cfg-1",
@@ -27,11 +37,16 @@ const backup = {
   compatible: true,
 };
 
-describe("Config backup card", () => {
+describe("Config backup section", () => {
   const mountCard = () =>
-    mount(ConfigBackupCard, {
+    mount(ConfigBackupSection, {
       global: {
-        config: { globalProperties: { $t: (key) => key } },
+        config: {
+          globalProperties: {
+            $t: (key, params) =>
+              params?.version ? `${key} ${params.version}` : key,
+          },
+        },
         stubs: {
           QCardSection: { template: "<div><slot /></div>" },
           QBtn: { template: "<button><slot /></button>" },
@@ -47,6 +62,8 @@ describe("Config backup card", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.controllers.currentController = { ip_address: "192.0.2.1" };
+    mocks.info.data = { app: { git_version: "V5.1.0-46-develop" } };
     mocks.api.getConfigBackups.mockResolvedValue({
       jsonData: { success: true, backups: [backup] },
       error: null,
@@ -64,6 +81,37 @@ describe("Config backup card", () => {
     expect(mocks.api.getConfigBackups).toHaveBeenCalled();
     expect(wrapper.text()).toContain("V5.1-1");
     expect(wrapper.text()).toContain("abcdef123456");
+  });
+
+  it("states the firmware requirement instead of probing an older controller", async () => {
+    mocks.info.data = { app: { git_version: "V5.1.0-44-develop" } };
+    const wrapper = mountCard();
+    await flushPromises();
+
+    expect(wrapper.vm.featureUnsupported).toBe(true);
+    expect(mocks.api.getConfigBackups).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain(
+      "cards.configBackup.requiresFirmware V5.1.0-45",
+    );
+    expect(wrapper.text()).not.toContain("cards.configBackup.refresh");
+    expect(wrapper.text()).not.toContain("cards.configBackup.restore");
+  });
+
+  it("hides restore controls and states the firmware requirement when the API is absent", async () => {
+    mocks.api.getConfigBackups.mockResolvedValue({
+      jsonData: null,
+      error: { status: 404, statusText: "Not Found" },
+      status: 404,
+    });
+    const wrapper = mountCard();
+    await flushPromises();
+
+    expect(wrapper.vm.featureUnsupported).toBe(true);
+    expect(wrapper.text()).toContain(
+      "cards.configBackup.requiresFirmware V5.1.0-45",
+    );
+    expect(wrapper.text()).not.toContain("cards.configBackup.refresh");
+    expect(wrapper.text()).not.toContain("cards.configBackup.restore");
   });
 
   it("restores a compatible snapshot and reboots", async () => {

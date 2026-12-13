@@ -260,7 +260,8 @@
       "gateTooltip": "Suspend le balayage de fréquence du spectre étalé tant qu'un canal allumé est en dessous de ce pourcentage. Les changements de fréquence peuvent provoquer des défauts visibles à faible luminosité, alors que l'énergie EMI y est de toute façon faible. 0 = balayage permanent (sans seuil).",
       "phaseShift": "Paramètres de décalage de phase",
       "phaseShiftMode": "Mode décalage de phase",
-      "resetChanges": "Réinitialiser toutes les modifications"
+      "resetChanges": "Réinitialiser toutes les modifications",
+      "gateRequires": "The spread-spectrum brightness gate requires firmware {version} or newer."
     },
     "colorModel": {
       "title": "Configuration des lumières",
@@ -344,7 +345,8 @@
       },
       "defaultFade": "Default fade time (ms)",
       "defaultFadeHint": "Applied to ordinary colour changes. 0 means an immediate step.",
-      "defaultFadeRange": "Valid range: 0-60000 ms"
+      "defaultFadeRange": "Valid range: 0-60000 ms",
+      "defaultFadeRequires": "Default fade time requires firmware {version} or newer."
     },
     "webappUpdate": {
       "title": "Mise à jour webapp",
@@ -379,8 +381,8 @@
       "title": "Fonctions de debug"
     },
     "configBackup": {
-      "title": "Configuration backups",
-      "description": "Snapshots stored on the controller. Restoring a snapshot queues it for the next boot and reboots the controller.",
+      "title": "Backups on the controller",
+      "description": "Snapshots stored in the controller's ConfigDB. Restoring one queues it for the next boot and reboots the controller; the current configuration is saved as a rescue snapshot first.",
       "refresh": "Refresh",
       "unavailable": "Backup list is not available on this controller.",
       "differentVersion": "Different version",
@@ -395,7 +397,16 @@
       "confirmMessage": "Restore the snapshot from {time}? The controller will reboot.",
       "confirmCrossGen": "This snapshot was created by firmware {fw} (API {api}) and may not be compatible with the running firmware. Restore it anyway? The controller will reboot.",
       "forceRestore": "Force restore",
-      "id": "ID"
+      "id": "ID",
+      "requiresFirmware": "On-controller backups require firmware {version} or newer."
+    },
+    "saveRestoreConfig": {
+      "title": "Save / restore configuration",
+      "fileTitle": "Configuration file (your computer)",
+      "fileDescription": "Download the running configuration as a file, or upload a saved file to replace the controller configuration.",
+      "download": "Download file",
+      "upload": "Choose file",
+      "apply": "Apply configuration file"
     }
   },
   "telemetryTable": {

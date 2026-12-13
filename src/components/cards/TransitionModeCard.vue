@@ -45,6 +45,15 @@
         @change="applyDefaultFade"
       />
     </q-card-section>
+    <q-card-section v-else-if="defaultFadeUnsupported" class="q-pt-none">
+      <div class="text-caption text-grey-7">
+        {{
+          $t("cards.transitionMode.defaultFadeRequires", {
+            version: defaultFadeMinimum,
+          })
+        }}
+      </div>
+    </q-card-section>
   </MyCard>
 </template>
 
@@ -52,6 +61,8 @@
 import { ref, computed, watch, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { configDataStore } from "src/stores/configDataStore";
+import { storeStatus } from "src/stores/storeConstants";
+import { firmwareFeatureMinimums } from "src/services/firmwareFeatures";
 import ColorSlider from "src/components/ColorSlider.vue";
 import MyCard from "src/components/myCard.vue";
 
@@ -135,6 +146,15 @@ export default {
         "default_fade_ms",
       ),
     );
+    // Config data starts out mostly empty, so only call the feature missing
+    // once the controller has actually answered. Showing the requirement
+    // instead of silently hiding the control tells users why it is gone.
+    const defaultFadeUnsupported = computed(
+      () =>
+        configData.status === storeStatus.READY &&
+        !defaultFadeSupported.value,
+    );
+    const defaultFadeMinimum = firmwareFeatureMinimums.defaultFade;
     const defaultFadeMs = ref(configData.data.color?.default_fade_ms ?? 0);
     const defaultFadeValid = computed(
       () =>
@@ -208,6 +228,8 @@ export default {
       updateColorSlider,
       updateTransitionMode,
       defaultFadeSupported,
+      defaultFadeUnsupported,
+      defaultFadeMinimum,
       defaultFadeMs,
       defaultFadeValid,
       applyDefaultFade,
