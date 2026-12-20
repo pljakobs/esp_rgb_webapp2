@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "dev": "quasar dev",
-    "build": "quasar build "
+    "build": "quasar build ",
+    "add-icon": "node add_icon.js"
   },
   "dependencies": {
     "@intlify/unplugin-vue-i18n": "^11.2.9",
