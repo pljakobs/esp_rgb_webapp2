@@ -15,9 +15,10 @@ import semver from "semver";
  *   reconcile newest-ts-wins per id; tombstones authoritative; stale
  *             controllers never overwrite newer state
  *   push      POST /data to reachable controllers (smart sparse payloads)
- *   verify    re-read every controller and compare against the consolidated
- *             truth; promote `new`/`updated` items to `active` and complete
- *             `deleting` tombstones to `deleted`
+ *   verify    compare each controller against the collected snapshot with the
+ *             pushed payload applied (no re-fetch: firmware may not serve
+ *             freshly written data immediately); promote `new`/`updated`
+ *             items to `active` and complete `deleting` tombstones to `deleted`
  *
  * Deletes are status-flag tombstones (five-state lifecycle:
  * new/updated/active/deleting/deleted, firmware ADR 0002). Tombstone
@@ -37,7 +38,6 @@ export const SYNC_PHASES = [
   "reconcile",
   "push",
   "verify",
-  "promote",
 ];
 
 export const ITEM_STATUS = {
@@ -77,11 +77,11 @@ export function supportsStatusTombstones(version, minimum = STATUS_CAPABLE_FIRMW
   return compareFirmwareVersions(normalized, normalizedMinimum) >= 0;
 }
 
-const SYNC_LOCK_TIMEOUT_MS = 6000;
+const LOCK_STALE_AFTER_MS = 6000;
 const COLLECT_TIMEOUT_MS = 8000;
 const PUSH_TIMEOUT_MS = 8000;
 const VERIFY_TIMEOUT_MS = 5000;
-const LOCK_TIMEOUT_MS = 5000;
+const LOCK_REQUEST_TIMEOUT_MS = 5000;
 const DELAY_BETWEEN_COLLECTION = 800;
 const DELAY_BETWEEN_PUSHES = 500;
 const DELAY_BEFORE_VERIFY = 800;
@@ -484,12 +484,12 @@ export class Convergence {
   /**
    * Run one full convergence cycle.
    * @param {Object} [callbacks]
-   * @param {Function} [callbacks.onProgress] - (completed, total, phase)
-   * @param {Function} [callbacks.onConflict] - ({type, id, resolution})
+   * @param {Function} [callbacks.onProgress] - (completed, total);
+   *   fires per collected controller during the collect phase
    * @param {Function} [callbacks.onReport] - ({phase, level, message})
    * @returns {Promise<boolean>} true when every reachable controller converged
    */
-  async syncAll({ onProgress, onConflict, onReport } = {}) {
+  async syncAll({ onProgress, onReport } = {}) {
     if (this.isCurrentlySyncing) {
       console.warn("Convergence already in progress");
       return false;
@@ -503,10 +503,21 @@ export class Convergence {
       if (onReport) onReport({ phase, level, message });
     };
 
+    // One host list for the whole run: lock and collect must not diverge.
+    const { pushTargets, error: hostsError } = await this._fetchPushTargets();
+    if (pushTargets.length === 0) {
+      report(
+        "lock",
+        "error",
+        `❌ No reachable controllers: ${hostsError || "none found"}`,
+      );
+      return false;
+    }
+
     try {
       // ---- lock -----------------------------------------------------------
       report("lock", "info", "🔒 Acquiring distributed sync lock");
-      const lockResult = await this._acquireLocks();
+      const lockResult = await this._acquireLocks(pushTargets);
       if (!lockResult.success) {
         report(
           "lock",
@@ -518,13 +529,13 @@ export class Convergence {
 
       try {
         // ---- collect ------------------------------------------------------
-        const collected = await this._collect(onProgress, report);
+        const collected = await this._collect(pushTargets, onProgress, report);
         if (!collected) {
           report("collect", "error", "❌ Failed to collect controller data");
           return false;
         }
 
-        const { pushTargets, outcomes } = collected;
+        const { outcomes } = collected;
         const staleControllers = outcomes.filter((o) => o.outcome === "stale");
         if (staleControllers.length > 0) {
           report(
@@ -548,16 +559,6 @@ export class Convergence {
         const consolidated = reconcile(collected.entries, {
           tombstones: tombstoneSupport.supported,
         });
-
-        if (onConflict) {
-          for (const [id, tombstone] of consolidated.pendingDeletions) {
-            onConflict({
-              type: tombstone.settings ? "scene" : "group",
-              id,
-              resolution: "delete",
-            });
-          }
-        }
 
         report(
           "reconcile",
@@ -600,25 +601,18 @@ export class Convergence {
     }
   }
 
-  // -- lock phase -----------------------------------------------------------
+  // -- host discovery ---------------------------------------------------------
 
-  async _acquireLocks() {
+  /**
+   * Fetch the host list once and derive the reachable push targets. Shared by
+   * the whole sync so lock and collect cannot diverge on a mid-sync change.
+   */
+  async _fetchPushTargets() {
     const currentId = getCurrentControllerId();
-    const now = Date.now();
-
-    const { jsonData: hostsResponse, error: hostsError } =
-      await apiService.getHosts(true);
-    if (
-      hostsError ||
-      !hostsResponse ||
-      !Array.isArray(hostsResponse.hosts)
-    ) {
-      return {
-        success: false,
-        reason: `cannot fetch hosts: ${hostsError?.message || "no hosts"}`,
-      };
+    const { jsonData: hostsResponse, error } = await apiService.getHosts(true);
+    if (error || !hostsResponse || !Array.isArray(hostsResponse.hosts)) {
+      return { pushTargets: [], error };
     }
-
     const pushTargets = hostsResponse.hosts
       .filter(
         (h) =>
@@ -631,16 +625,20 @@ export class Convergence {
         hostname: h.hostname || h.id,
         ip_address: h.ip_address,
       }));
+    return { pushTargets, error: null };
+  }
 
-    if (pushTargets.length === 0) {
-      return { success: false, reason: "no reachable controllers" };
-    }
+  // -- lock phase -----------------------------------------------------------
+
+  async _acquireLocks(pushTargets) {
+    const currentId = getCurrentControllerId();
+    const now = Date.now();
 
     // Check for a valid lock held by another client.
     for (const controller of pushTargets) {
       const { jsonData, error } = await apiService.getDataFromController(
         controller.ip_address,
-        { timeout: LOCK_TIMEOUT_MS },
+        { timeout: LOCK_REQUEST_TIMEOUT_MS },
       );
       if (error || !jsonData) {
         // Unreachable controllers cannot hold a lock; they are stale anyway.
@@ -651,7 +649,7 @@ export class Convergence {
       if (
         existingLock.id &&
         existingLock.id !== currentId &&
-        lockAge < SYNC_LOCK_TIMEOUT_MS
+        lockAge < LOCK_STALE_AFTER_MS
       ) {
         return {
           success: false,
@@ -667,7 +665,7 @@ export class Convergence {
       const { error } = await apiService.updateDataOnController(
         controller.ip_address,
         { "sync-lock": { id: currentId, ts: now } },
-        { timeout: LOCK_TIMEOUT_MS },
+        { timeout: LOCK_REQUEST_TIMEOUT_MS },
       );
       if (error) {
         console.error(
@@ -682,7 +680,7 @@ export class Convergence {
       locked.push(controller);
     }
 
-    return { success: true, locked, pushTargets };
+    return { success: true, locked };
   }
 
   async _releaseLocks(locked, report) {
@@ -691,7 +689,7 @@ export class Convergence {
         await apiService.updateDataOnController(
           controller.ip_address,
           { "sync-lock": { id: "", ts: 0 } },
-          { timeout: LOCK_TIMEOUT_MS },
+          { timeout: LOCK_REQUEST_TIMEOUT_MS },
         );
       } catch (error) {
         report(
@@ -705,38 +703,7 @@ export class Convergence {
 
   // -- collect phase ----------------------------------------------------------
 
-  async _collect(onProgress, report) {
-    const currentId = getCurrentControllerId();
-
-    const { jsonData: hostsResponse, error: hostsError } =
-      await apiService.getHosts(true);
-    if (
-      hostsError ||
-      !hostsResponse ||
-      !Array.isArray(hostsResponse.hosts)
-    ) {
-      report("collect", "error", `❌ Failed to fetch hosts: ${hostsError}`);
-      return null;
-    }
-
-    const pushTargets = hostsResponse.hosts
-      .filter(
-        (h) =>
-          h.id &&
-          h.ip_address &&
-          (h.visible === true || h.id === currentId),
-      )
-      .map((h) => ({
-        id: h.id,
-        hostname: h.hostname || h.id,
-        ip_address: h.ip_address,
-      }));
-
-    if (pushTargets.length === 0) {
-      report("collect", "error", "❌ No reachable controllers found");
-      return null;
-    }
-
+  async _collect(pushTargets, onProgress, report) {
     report(
       "collect",
       "info",
@@ -805,14 +772,14 @@ export class Convergence {
       });
 
       completed++;
-      if (onProgress) onProgress(completed, total, "collect");
+      if (onProgress) onProgress(completed, total);
 
       if (completed < total) {
         await this.sleep(DELAY_BETWEEN_COLLECTION);
       }
     }
 
-    return { pushTargets, entries, snapshots, outcomes };
+    return { entries, snapshots, outcomes };
   }
 
   // -- push phase -------------------------------------------------------------
@@ -824,16 +791,17 @@ export class Convergence {
    *  - completed tombstones             → "key[id=X]": []    (purge)
    *  - `deleting` tombstones            → propagated while any reachable
    *    controller still holds a live copy; purged everywhere once every
-   *    reachable controller carries the tombstone (completion)
+   *    reachable controller carries the tombstone (completion, per id)
    *
-   * @param {boolean} [purgeDeleting] - complete `deleting` tombstones to
-   *   purges instead of propagating them (used on the second pass)
+   * @param {Set<string>} [purgeIds] - ids of `deleting` tombstones that every
+   *   reachable controller already carries; these are completed to purges
+   *   instead of being propagated again
    */
   _buildPayload(
     known,
     consolidated,
     tombstones,
-    purgeDeleting = false,
+    purgeIds = new Set(),
     snapshot = null,
   ) {
     const payload = {};
@@ -865,9 +833,9 @@ export class Convergence {
       }
 
       if (status === ITEM_STATUS.DELETING) {
-        if (purgeDeleting) {
-          // Completion pass: every reachable controller carries the
-          // tombstone, so the deletion can be finalized everywhere.
+        if (purgeIds.has(id)) {
+          // Completion: every reachable controller carries this tombstone,
+          // so the deletion can be finalized everywhere.
           if (existing.length !== 0) {
             payload[`${type}[id=${item.id}]`] = [];
           }
@@ -952,9 +920,10 @@ export class Convergence {
       `📤 Pushing consolidated data to ${pushTargets.length} controllers`,
     );
 
-    // Tombstone completion: when every reachable controller already carries
-    // a `deleting` tombstone, the deletion is finalized (purged) everywhere
-    // instead of being propagated again.
+    // Tombstone completion, per id: when every reachable controller already
+    // carries a given `deleting` tombstone, that deletion is finalized
+    // (purged) everywhere instead of being propagated again. One pending
+    // deletion still in flight must not block the others.
     const holdsTombstone = (snapshot, id) => {
       const has = (items) =>
         (items || []).some(
@@ -964,13 +933,14 @@ export class Convergence {
         );
       return has(snapshot?.scenes) || has(snapshot?.groups);
     };
-    const purgeDeleting =
-      tombstones &&
-      Array.from(consolidated.pendingDeletions.keys()).every((id) =>
-        pushTargets.every((controller) =>
-          holdsTombstone(snapshots.get(controller.id), id),
-        ),
-      );
+    const purgeIds = new Set();
+    if (tombstones) {
+      for (const id of consolidated.pendingDeletions.keys()) {
+        if (pushTargets.every((controller) => holdsTombstone(snapshots.get(controller.id), id))) {
+          purgeIds.add(id);
+        }
+      }
+    }
 
     let successCount = 0;
     let failureCount = 0;
@@ -1007,7 +977,7 @@ export class Convergence {
           known,
           consolidated,
           tombstones,
-          purgeDeleting,
+          purgeIds,
           knownSnapshot,
         );
 

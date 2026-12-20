@@ -440,16 +440,13 @@ describe("syncAll", () => {
     expect(fetchesAfterWrite).toBe(0);
   });
 
-  it("reports progress per phase", async () => {
+  it("reports collection progress per controller", async () => {
     createFleet();
     const onProgress = vi.fn();
     expect(await service.syncAll({ onProgress })).toBe(true);
-    const collectCalls = onProgress.mock.calls.filter(
-      ([, , phase]) => phase === "collect",
-    );
-    expect(collectCalls).toEqual([
-      [1, 2, "collect"],
-      [2, 2, "collect"],
+    expect(onProgress.mock.calls).toEqual([
+      [1, 2],
+      [2, 2],
     ]);
   });
 
@@ -535,6 +532,67 @@ describe("delete resurrection regressions (ADR 0001)", () => {
     expect(await service.syncAll()).toBe(true);
     expect(fleet["192.0.2.1"].scenes).toEqual([]);
     expect(fleet["192.0.2.2"].scenes).toEqual([]);
+  });
+
+  it("completes tombstones per id: one in-flight deletion does not block the others", async () => {
+    // Both controllers already carry the tombstone for "done"; "pending" is
+    // still live on "two", so only "done" may be purged in this pass.
+    const { fleet } = createFleet({
+      "192.0.2.1": {
+        scenes: [
+          scene("done", 200, { status: ITEM_STATUS.DELETING }),
+          scene("pending", 200, { status: ITEM_STATUS.DELETING }),
+        ],
+        groups: [],
+        controllers: [],
+      },
+      "192.0.2.2": {
+        scenes: [
+          scene("done", 200, { status: ITEM_STATUS.DELETING }),
+          scene("pending", 100),
+        ],
+        groups: [],
+        controllers: [],
+      },
+    });
+
+    // Unit-level check of the per-id completion decision.
+    const consolidated = reconcile(
+      [
+        { controller: { id: "one" }, snapshot: clone(fleet["192.0.2.1"]) },
+        { controller: { id: "two" }, snapshot: clone(fleet["192.0.2.2"]) },
+      ],
+      { tombstones: true },
+    );
+    const snapshots = new Map([
+      ["one", clone(fleet["192.0.2.1"])],
+      ["two", clone(fleet["192.0.2.2"])],
+    ]);
+    const holdsTombstone = (snapshot, id) =>
+      (snapshot?.scenes || []).some(
+        (item) => String(item.id) === id && item.status === ITEM_STATUS.DELETING,
+      );
+    const purgeIds = new Set(
+      Array.from(consolidated.pendingDeletions.keys()).filter((id) =>
+        ["one", "two"].every((controllerId) =>
+          holdsTombstone(snapshots.get(controllerId), id),
+        ),
+      ),
+    );
+    expect(purgeIds.has("done")).toBe(true);
+    expect(purgeIds.has("pending")).toBe(false);
+
+    // End-to-end: the fully tombstoned "done" is purged everywhere, while
+    // "pending" only gets its tombstone propagated to "two".
+    expect(await service.syncAll()).toBe(true);
+    expect(fleet["192.0.2.1"].scenes.find((s) => s.id === "done")).toBeUndefined();
+    expect(fleet["192.0.2.2"].scenes.find((s) => s.id === "done")).toBeUndefined();
+    expect(fleet["192.0.2.2"].scenes.find((s) => s.id === "pending").status).toBe(
+      ITEM_STATUS.DELETING,
+    );
+    expect(fleet["192.0.2.1"].scenes.find((s) => s.id === "pending").status).toBe(
+      ITEM_STATUS.DELETING,
+    );
   });
 
   it("falls back to legacy best-effort deletes when a controller runs old firmware", async () => {
