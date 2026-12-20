@@ -4,24 +4,16 @@ on:
   workflow_run:
     workflows: ["Frontend Tests"]
     types: [completed]
-    branches: [experimental, develop, testing, stable, '5.0/**', '5.1/**']
+    branches: [develop, experimental]
 
   workflow_dispatch:
     inputs:
       branch:
         description: 'Branch to build'
         required: true
-        default: '5.0/develop'
+        default: 'develop'
         type: choice
         options:
-          - 5.0/develop
-          - 5.0/testing
-          - 5.0/prod
-          - 5.1/develop
-          - 5.1/testing
-          - 5.1/prod
-          - stable
-          - testing
           - develop
           - experimental
 
@@ -38,9 +30,7 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository) }}
     outputs:
       version: ${{ steps.create_version.outputs.version }}
-      branch: ${{ steps.resolve_release.outputs.release_ref }}
-      min_firmware: ${{ steps.resolve_release.outputs.min_firmware }}
-      max_firmware: ${{ steps.resolve_release.outputs.max_firmware }}
+      branch: ${{ steps.get_branch.outputs.branch }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -70,40 +60,17 @@ jobs:
             echo "branch=$CI_RUN_BRANCH" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Resolve release line and stage
-        id: resolve_release
-        env:
-          CI_SOURCE_BRANCH: ${{ steps.get_branch.outputs.branch }}
-        run: |
-          case "$CI_SOURCE_BRANCH" in
-            5.0/develop|develop) RELEASE_LINE="5.0"; STAGE="develop" ;;
-            5.0/testing|testing) RELEASE_LINE="5.0"; STAGE="testing" ;;
-            5.0/prod|stable) RELEASE_LINE="5.0"; STAGE="prod" ;;
-            5.1/develop|experimental) RELEASE_LINE="5.1"; STAGE="develop" ;;
-            5.1/testing) RELEASE_LINE="5.1"; STAGE="testing" ;;
-            5.1/prod) RELEASE_LINE="5.1"; STAGE="prod" ;;
-            *) echo "Unsupported webapp release ref: $CI_SOURCE_BRANCH" >&2; exit 1 ;;
-          esac
-          RELEASE_REF="$RELEASE_LINE/$STAGE"
-          MIN_FIRMWARE="V${RELEASE_LINE}"
-          MAX_FIRMWARE=""
-          echo "release_line=$RELEASE_LINE" >> "$GITHUB_OUTPUT"
-          echo "stage=$STAGE" >> "$GITHUB_OUTPUT"
-          echo "release_ref=$RELEASE_REF" >> "$GITHUB_OUTPUT"
-          echo "min_firmware=$MIN_FIRMWARE" >> "$GITHUB_OUTPUT"
-          echo "max_firmware=$MAX_FIRMWARE" >> "$GITHUB_OUTPUT"
-
       - name: Create version file
         id: create_version
         env:
           CI_BUILD_NUMBER: ${{ github.run_number }}
-          CI_RELEASE_LINE: ${{ steps.resolve_release.outputs.release_line }}
-          CI_RELEASE_STAGE: ${{ steps.resolve_release.outputs.stage }}
-          CI_RELEASE_REF: ${{ steps.resolve_release.outputs.release_ref }}
+          CI_SOURCE_BRANCH: ${{ steps.get_branch.outputs.branch }}
         run: |
           BUILD_NUM="$CI_BUILD_NUMBER"
-          BRANCH="$CI_RELEASE_REF"
-          VERSION="V${CI_RELEASE_LINE}-${BUILD_NUM}-${CI_RELEASE_STAGE}"
+          BRANCH="$CI_SOURCE_BRANCH"
+          # Single webapp line: every branch publishes to its own feed
+          # entry; the V5.0 prefix is kept for catalogue compatibility.
+          VERSION="V5.0-${BUILD_NUM}-${BRANCH}"
           BUILD_DATE=$(date -u +"%Y-%m-%d %H:%M:%S UTC")
 
           # Generate version.js file with actual values
@@ -149,7 +116,7 @@ jobs:
 
       - name: Create download page
         run: |
-          BRANCH="${{ steps.resolve_release.outputs.release_ref }}"
+          BRANCH="${{ steps.get_branch.outputs.branch }}"
           mkdir -p gh-pages-content
           VERSION="${{ steps.create_version.outputs.version }}"
           BUILD_DATE=$(date)
@@ -172,7 +139,7 @@ jobs:
 
       - name: Publish branch artifacts to gh-pages
         run: |
-          BRANCH="${{ steps.resolve_release.outputs.release_ref }}"
+          BRANCH="${{ steps.get_branch.outputs.branch }}"
           PUBLISH_DIR="$RUNNER_TEMP/gh-pages-worktree"
 
           git config user.name "github-actions[bot]"
@@ -400,22 +367,14 @@ jobs:
           BRANCH="${{ needs.build.outputs.branch }}"
           VERSION="${{ needs.build.outputs.version }}"
           FILES_JSON_B64="${{ steps.compute_md5.outputs.files_json_b64 }}"
-          MIN_FIRMWARE="${{ needs.build.outputs.min_firmware }}"
-          MAX_FIRMWARE="${{ needs.build.outputs.max_firmware }}"
           DEPLOY_SERVER="${{ env.deploy_server }}"
           PUBLISHER_DIR="publisher-webapp-${{ github.run_id }}-${{ github.run_attempt }}"
           MANAGE_SCRIPT="$PUBLISHER_DIR/manage_version-${{ github.run_id }}-${{ github.run_attempt }}.py"
           MANAGE_PYTHON="/home/github-deploy/lightinator-server/.venv/bin/python"
           export VERSION_DB_PATH="${VERSION_DB_PATH:-/home/github-deploy/lightinator-server/firmware.db}"
 
-          case "$BRANCH" in
-            */prod|*/testing|stable|testing)
-              WEBAPP_TYPE="release"
-              ;;
-            *)
-              WEBAPP_TYPE="debug"
-              ;;
-          esac
+          # Single webapp line: both hosted feeds are development feeds.
+          WEBAPP_TYPE="debug"
 
           cd "$DEPLOY_PATH"
           export VERSION_ASSET_ROOT="$DEPLOY_PATH"
@@ -426,11 +385,9 @@ jobs:
           mkdir -p "download/webui/${BRANCH}/latest"
 
           echo "Publishing webapp entry to SQLite for ${BRANCH} ${VERSION}..."
-          PUBLISH_ARGS=(--type "$WEBAPP_TYPE" --min-firmware "$MIN_FIRMWARE" --files-json-b64 "$FILES_JSON_B64")
-          if [[ -n "$MAX_FIRMWARE" ]]; then
-            PUBLISH_ARGS+=(--max-firmware "$MAX_FIRMWARE")
-          fi
-          "$MANAGE_PYTHON" "$MANAGE_SCRIPT" version.json add-webapp "$BRANCH" "$VERSION" "${PUBLISH_ARGS[@]}"
+          # No firmware-line gating: the frontend gates features by
+          # capability, not by firmware version.
+          "$MANAGE_PYTHON" "$MANAGE_SCRIPT" version.json add-webapp "$BRANCH" "$VERSION" --type "$WEBAPP_TYPE" --files-json-b64 "$FILES_JSON_B64"
 
           # Update latest pointer
           mkdir -p "download/webui/${BRANCH}/latest"
