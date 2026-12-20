@@ -41,7 +41,7 @@
     </div>
 
     <div class="row q-col-gutter-md">
-      <div class="col-12 col-lg-8">
+      <div class="col-12 col-xl-9">
         <div class="timeline-scroll">
           <div class="tl-grid">
             <div></div>
@@ -104,7 +104,7 @@
         </div>
       </div>
 
-      <div class="col-12 col-lg-4">
+      <div class="col-12 col-xl-3">
         <div v-if="sel">
           <div class="text-subtitle2">
             Setting
@@ -225,6 +225,13 @@ export default {
   grid-template-columns: 130px 1fr;
   gap: 10px;
   min-width: 560px;
+}
+/* Very wide screens: give the timeline more room per second so long
+   scenes stay readable instead of compressing into the column. */
+@media (min-width: 1920px) {
+  .tl-grid {
+    min-width: 1100px;
+  }
 }
 .ruler {
   position: relative;
