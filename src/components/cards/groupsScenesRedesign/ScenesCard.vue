@@ -62,7 +62,7 @@
                   <span class="q-ml-sm">Apply</span>
                 </template>
               </q-btn>
-              <q-btn flat>
+              <q-btn flat @click="openScene = s">
                 <template v-slot:default>
                   <svgIcon name="edit" size="18px" />
                   <span class="q-ml-sm">Edit</span>
