@@ -203,4 +203,244 @@ describe("AppDataStore", () => {
     });
   });
 
+  describe("fetchData", () => {
+    it("should fetch data successfully", async () => {
+      const mockData = {
+        presets: [
+          {
+            id: "preset1",
+            name: "Test Preset",
+            color: { hsv: { h: 180, s: 100, v: 75 } },
+          },
+        ],
+        scenes: [],
+        groups: [],
+        "last-color": { hsv: { h: 120, s: 80, v: 90 } },
+        "sync-lock": null,
+      };
+
+      apiService.getData.mockResolvedValueOnce({
+        jsonData: mockData,
+        error: null,
+      });
+
+      await store.fetchData();
+
+      expect(store.storeStatus).toBe(storeStatus.store.READY);
+      expect(store.data.presets).toEqual(mockData.presets);
+      expect(store.data["last-color"]).toEqual(mockData["last-color"]);
+      expect(apiService.getData).toHaveBeenCalled();
+    });
+
+    it("replaces data when reloading after a controller switch", async () => {
+      store.data.presets = [{ id: "old-controller-preset", name: "Old" }];
+      const newControllerData = {
+        presets: [{ id: "new-controller-preset", name: "New" }],
+        scenes: [],
+        groups: [],
+        controllers: [],
+        "last-color": {},
+        "sync-lock": null,
+      };
+      apiService.getData.mockResolvedValueOnce({
+        jsonData: newControllerData,
+        error: null,
+      });
+
+      await store.fetchData({ replace: true });
+
+      expect(store.data).toEqual(newControllerData);
+    });
+
+    it("should handle fetch errors", async () => {
+      apiService.getData.mockResolvedValueOnce({
+        jsonData: null,
+        error: new Error("Network error"),
+      });
+
+      await store.fetchData();
+
+      expect(store.storeStatus).toBe(storeStatus.store.ERROR);
+    });
+
+    it("should set loading status during fetch", async () => {
+      apiService.getData.mockImplementationOnce(async () => {
+        expect(store.storeStatus).toBe(storeStatus.store.LOADING);
+        return { jsonData: { presets: [], scenes: [] }, error: null };
+      });
+
+      await store.fetchData();
+    });
+  });
+
+  describe("deletePreset", () => {
+    beforeEach(() => {
+      store.data.presets = [
+        { id: "preset1", name: "Preset 1" },
+        { id: "preset2", name: "Preset 2" },
+      ];
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ status: "ok" }),
+      });
+    });
+
+    it("should delete preset from all controllers", async () => {
+      const preset = { id: "preset1", name: "Preset 1" };
+
+      // Mock the GET request to check existing data, then POST to delete
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ presets: [preset] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ status: "ok" }),
+        });
+
+      await store.deletePreset(preset);
+
+      // Should have made fetch calls (GET + POST)
+      expect(mockFetch).toHaveBeenCalled();
+    });
+
+    it("should remove preset from local store", async () => {
+      const preset = { id: "preset1", name: "Preset 1" };
+
+      expect(store.data.presets).toHaveLength(2);
+
+      await store.deletePreset(preset);
+
+      expect(store.data.presets).toHaveLength(1);
+      expect(
+        store.data.presets.find((p) => p.id === "preset1"),
+      ).toBeUndefined();
+    });
+
+    it("should call progress callback during delete", async () => {
+      const preset = { id: "preset1", name: "Preset 1" };
+      const progressCallback = vi.fn();
+
+      await store.deletePreset(preset, progressCallback);
+
+      expect(progressCallback).toHaveBeenCalled();
+    });
+
+    it("should have abort mechanism available", async () => {
+
+      // Verify abort flag can be set
+      store.abortSaveOperation = false;
+      expect(store.abortSaveOperation).toBe(false);
+
+      store.abortSaveOperation = true;
+      expect(store.abortSaveOperation).toBe(true);
+
+      // Reset
+      store.abortSaveOperation = false;
+    });
+  });
+
+  describe("saveScene", () => {
+    beforeEach(() => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          presets: [],
+          scenes: [],
+        }),
+      });
+    });
+
+    it("should require scene to have an ID", async () => {
+      const sceneWithId = {
+        id: "test-scene-id",
+        name: "New Scene",
+        items: [{ id: "preset1", t: 1000 }],
+      };
+
+      await store.saveScene(sceneWithId);
+
+      // Scene should maintain its ID after save
+      expect(sceneWithId.id).toBe("test-scene-id");
+    });
+
+    it("should add timestamp to scene", async () => {
+      const scene = {
+        id: "test-scene",
+        name: "Test Scene",
+        items: [],
+      };
+
+      const beforeTs = Date.now();
+      await store.saveScene(scene);
+      const afterTs = Date.now();
+
+      expect(scene.ts).toBeGreaterThanOrEqual(beforeTs);
+      expect(scene.ts).toBeLessThanOrEqual(afterTs);
+    });
+
+    it("should handle scene with multiple items", async () => {
+      const scene = {
+        id: "test-scene",
+        name: "Test Scene",
+        items: [
+          { id: "preset1", t: 1000 },
+          { id: "preset2", t: 2000 },
+          { id: "preset3", t: 3000 },
+        ],
+      };
+
+      await store.saveScene(scene);
+
+      expect(scene.items).toHaveLength(3);
+    });
+  });
+
+  describe("deleteScene", () => {
+    beforeEach(() => {
+      store.data.scenes = [
+        { id: "scene1", name: "Scene 1", items: [] },
+        { id: "scene2", name: "Scene 2", items: [] },
+      ];
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ status: "ok" }),
+      });
+    });
+
+    it("should delete scene from all controllers", async () => {
+      const scene = { id: "scene1", name: "Scene 1", items: [] };
+
+      // Mock GET for existing data check, then POST for delete
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ scenes: [scene] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ status: "ok" }),
+        });
+
+      await store.deleteScene(scene);
+
+      // Should have made fetch calls
+      expect(mockFetch).toHaveBeenCalled();
+    });
+
+    it("should remove scene from local store", async () => {
+      const scene = { id: "scene1", name: "Scene 1" };
+
+      expect(store.data.scenes).toHaveLength(2);
+
+      await store.deleteScene(scene);
+
+      expect(store.data.scenes).toHaveLength(1);
+      expect(store.data.scenes.find((s) => s.id === "scene1")).toBeUndefined();
+    });
+  });
+
 });

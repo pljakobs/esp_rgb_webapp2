@@ -1,7 +1,11 @@
 import { defineStore } from "pinia";
 import { useControllersStore } from "src/stores/controllersStore";
 import { storeStatus } from "src/stores/storeConstants";
-import { createAbortTimeout } from "src/services/tools";
+import {
+  broadcastToControllers,
+  createAbortTimeout,
+  getModifyPost,
+} from "src/services/tools";
 import { apiService } from "src/services/api.js";
 import { syncService } from "src/services/syncService.js";
 
@@ -184,6 +188,481 @@ export const useAppDataStore = defineStore("appData", {
           ...this.data.presets[presetIndex],
           favorite: newFavorite,
         };
+      }
+    },
+
+    async deletePreset(preset, progressCallback) {
+      const controllers = useControllersStore();
+      let payload = { [`presets[id=${preset.id}]`]: [] };
+
+      try {
+        let completed = 0;
+        // Presets are controller local, only delete from current controller
+        const targetControllers = controllers.currentController
+          ? [controllers.currentController]
+          : [];
+
+        for (const controller of targetControllers) {
+          if (!controller.ip_address) {
+            completed++;
+            if (progressCallback)
+              progressCallback(completed, targetControllers.length);
+            continue;
+          }
+
+          try {
+            // Wrap each controller request in its own try/catch
+            const abort = createAbortTimeout(5000, () => {
+              console.warn(
+                `Timeout deleting preset from ${controller.ip_address} (5s)`,
+              );
+            });
+            const response = await fetch(
+              `http://${controller.ip_address}/data`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+                signal: abort.signal,
+              },
+            );
+            abort.clear();
+
+            if (!response.ok) {
+              const errorText = await response.text();
+              // If it's a BadSelector error, just log and continue
+              if (errorText.includes("BadSelector")) {
+                console.log(
+                  `Preset not found on ${controller.ip_address}, continuing...`,
+                );
+              } else {
+                console.warn(
+                  `Error from ${controller.ip_address}: ${errorText}`,
+                );
+              }
+            }
+          } catch (controllerError) {
+            // Log network errors but continue with next controller
+            console.warn(
+              `Network error with ${controller.ip_address}:`,
+              controllerError,
+            );
+          }
+
+          // Always increment counter and update progress
+          completed++;
+          if (progressCallback) {
+            progressCallback(completed, targetControllers.length);
+          }
+        }
+
+        // Update local store regardless of individual controller errors
+        this.data.presets = this.data.presets.filter((p) => p.id !== preset.id);
+        console.log("deleted preset", preset.name);
+      } catch (error) {
+        console.error("error deleting preset:", error);
+      }
+    },
+
+    /*************************************************************
+     *
+     * group functions
+     *
+     **************************************************************/
+
+    async saveGroup(group, progressCallback) {
+      const controllers = useControllersStore();
+      const existingGroupIndex = this.data.groups.findIndex(
+        (g) => g.id === group.id,
+      );
+
+      // Add timestamp to the group
+      // Use standard Unix timestamp (milliseconds)
+      group.ts = Date.now();
+
+      try {
+        console.log(
+          `🔄 Saving group '${group.name}' to ${controllers.data.length} controllers`,
+        );
+
+        // Broadcast save operation to all controllers
+        const { successCount, failureCount } = await broadcastToControllers(
+          controllers.data,
+          async (controller) => {
+            const controllerName =
+              controller.hostname || controller.name || controller.ip_address;
+            console.log(`📡 Processing controller ${controllerName}`);
+
+            const result = await getModifyPost(
+              controller.ip_address,
+              (existingData) => {
+                const existingGroup = existingData.groups?.find(
+                  (g) => g.id === group.id,
+                );
+
+                // Skip if already up to date, unless the timestamp is unreasonably in the future (garbage/overflow)
+                if (
+                  existingGroup &&
+                  existingGroup.ts >= group.ts &&
+                  existingGroup.ts < group.ts + 60
+                ) {
+                  console.log(
+                    `⏭️ Skipping ${controllerName} - already up to date`,
+                  );
+                  return null; // No changes needed
+                }
+
+                // Determine payload
+                if (existingGroup) {
+                  console.log(
+                    `🔄 Updating existing group on ${controllerName}`,
+                  );
+                  return { [`groups[id=${group.id}]`]: group };
+                } else {
+                  console.log(`➕ Adding new group to ${controllerName}`);
+                  return { "groups[]": [group] };
+                }
+              },
+            );
+
+            if (result.success) {
+              console.log(
+                `✅ Successfully updated controller ${controllerName}`,
+              );
+            }
+          },
+          progressCallback,
+        );
+
+        console.log(
+          `📊 Group save completed: ${successCount} succeeded, ${failureCount} failed`,
+        );
+
+        // Update local store after all controllers processed
+        if (existingGroupIndex !== -1) {
+          this.data.groups[existingGroupIndex] = group;
+          console.log(`✅ Updated local group: ${group.name}`);
+        } else {
+          this.data.groups.push(group);
+          console.log(
+            `✅ Added local group: ${group.name} with id ${group.id}`,
+          );
+        }
+
+        console.log(`🎉 Group save completed successfully`);
+        return true;
+      } catch (error) {
+        console.error("❌ Critical error saving group:", error);
+        throw error;
+      } finally {
+        // Always refresh data regardless of success/failure
+        this.fetchData();
+      }
+    },
+
+    async deleteGroup(group, progressCallback) {
+      const controllers = useControllersStore();
+      const payload = { [`groups[id=${group.id}]`]: [] };
+
+      try {
+        console.log(
+          `🗑️ Deleting group '${group.name}' from ${controllers.data.length} controllers`,
+        );
+
+        // Broadcast delete operation to all controllers
+        const { successCount, failureCount } = await broadcastToControllers(
+          controllers.data.filter((c) => c.ip_address), // Skip controllers without IP
+          async (controller) => {
+            const controllerName =
+              controller.hostname || controller.name || controller.ip_address;
+            console.log(`📡 Processing controller ${controllerName}`);
+
+            const abort = createAbortTimeout(8000, () => {
+              console.log(
+                `⏰ Timeout reached for controller ${controllerName}`,
+              );
+            });
+
+            try {
+              const response = await fetch(
+                `http://${controller.ip_address}/data`,
+                {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                  },
+                  body: JSON.stringify(payload),
+                  signal: abort.signal,
+                },
+              );
+
+              if (!response.ok) {
+                const errorText = await response.text();
+                if (errorText.includes("BadSelector")) {
+                  console.log(
+                    `⚠️ Group not found on ${controllerName}, already deleted`,
+                  );
+                } else {
+                  console.warn(`⚠️ Error from ${controllerName}: ${errorText}`);
+                }
+              } else {
+                console.log(
+                  `✅ Successfully deleted group from ${controllerName}`,
+                );
+              }
+            } finally {
+              abort.clear();
+            }
+          },
+          progressCallback,
+        );
+
+        console.log(
+          `📊 Group delete completed: ${successCount} succeeded, ${failureCount} failed`,
+        );
+
+        // Update local store regardless of individual controller errors
+        this.data.groups = this.data.groups.filter((g) => g.id !== group.id);
+        console.log(`✅ Deleted local group: ${group.name}`);
+        console.log(`🎉 Group delete completed successfully`);
+        return true;
+      } catch (error) {
+        console.error("❌ Critical error deleting group:", error);
+        throw error;
+      } finally {
+        // Always refresh data regardless of success/failure
+        this.fetchData();
+      }
+    },
+
+    /*************************************************************
+     *
+     * scene functions
+     *
+     **************************************************************/
+
+    async saveScene(scene, progressCallback) {
+      console.log("Starting scene save operation");
+      console.log("Scene to save:", scene.name, "ID:", scene.id);
+
+      const controllers = useControllersStore();
+      console.log("Controllers available:", controllers.data.length);
+
+      const existingSceneIndex = this.data.scenes.findIndex(
+        (s) => s.id === scene.id,
+      );
+
+      // Add timestamp to the scene
+      // Use standard Unix timestamp (milliseconds)
+      scene.ts = Date.now();
+
+      let saveErrors = [];
+      let successCount = 0;
+
+      try {
+        console.log(
+          `Saving scene '${scene.name}' to ${controllers.data.length} controllers`,
+        );
+
+        // Broadcast save operation to all controllers
+        const result = await broadcastToControllers(
+          controllers.data.filter((c) => c.ip_address), // Skip controllers without IP
+          async (controller) => {
+            const controllerName =
+              controller.hostname || controller.name || controller.ip_address;
+
+            const result = await getModifyPost(
+              controller.ip_address,
+              (existingData) => {
+                const existingScene = existingData.scenes?.find(
+                  (s) => s.id === scene.id,
+                );
+
+                // Skip if already up to date, unless the timestamp is unreasonably in the future (garbage/overflow)
+                if (
+                  existingScene &&
+                  existingScene.ts >= scene.ts &&
+                  existingScene.ts < scene.ts + 60
+                ) {
+                  console.log(
+                    `Skipping ${controllerName} - already up to date`,
+                  );
+                  return null;
+                }
+
+                // Determine payload
+                if (existingScene) {
+                  console.log("Updating existing scene on", controllerName);
+                  return { [`scenes[id=${scene.id}]`]: scene };
+                } else {
+                  console.log("Adding new scene to", controllerName);
+                  return { "scenes[]": [scene] };
+                }
+              },
+            );
+
+            if (result.success) {
+              console.log(`✅ Successfully saved scene to ${controllerName}`);
+              successCount++;
+            } else if (result.skipped) {
+              successCount++;
+            }
+          },
+          progressCallback,
+        );
+
+        saveErrors =
+          result.failureCount > 0 ? [{ count: result.failureCount }] : [];
+
+        // Update local store
+        if (existingSceneIndex !== -1) {
+          this.data.scenes[existingSceneIndex] = scene;
+          console.log("✅ Updated scene locally:", scene.name);
+        } else {
+          this.data.scenes.push(scene);
+          console.log(
+            "✅ Added scene locally:",
+            scene.name,
+            "with id",
+            scene.id,
+          );
+        }
+
+        // Log summary
+        console.log("Scene save operation complete");
+        console.log("Success count:", result.successCount);
+        console.log("Error count:", result.failureCount);
+
+        if (result.failureCount > 0) {
+          console.warn(
+            `Scene saved with ${result.failureCount} controller(s) unreachable`,
+          );
+        } else {
+          console.log(
+            `✅ Scene "${scene.name}" saved successfully to all ${result.successCount} controllers`,
+          );
+        }
+
+        const resultObj = {
+          success: true,
+          successCount: result.successCount,
+          errors: saveErrors,
+          totalControllers: controllers.data.filter((c) => c.ip_address).length,
+        };
+
+        console.log("Scene save result:", JSON.stringify(resultObj, null, 2));
+        return resultObj;
+      } catch (error) {
+        console.error("❌ Critical error saving scene:", error);
+
+        // Still try to save locally even if there's a critical error
+        try {
+          if (existingSceneIndex !== -1) {
+            this.data.scenes[existingSceneIndex] = scene;
+            console.log("✅ Updated scene locally despite error:", scene.name);
+          } else {
+            this.data.scenes.push(scene);
+            console.log(
+              "✅ Added scene locally despite error:",
+              scene.name,
+              "with id",
+              scene.id,
+            );
+          }
+        } catch (localError) {
+          console.error("❌ Failed to save scene locally:", localError);
+        }
+
+        const errorMessage =
+          error?.message ||
+          error?.toString() ||
+          "Critical error occurred during save operation";
+
+        return {
+          success: false,
+          error: errorMessage,
+          successCount,
+          errors: saveErrors,
+          totalControllers:
+            controllers.data?.filter((c) => c.ip_address).length || 0,
+        };
+      } finally {
+        // Refresh data like other functions do
+        this.fetchData();
+      }
+    },
+
+    async deleteScene(scene, progressCallback) {
+      const controllers = useControllersStore();
+      const payload = { [`scenes[id=${scene.id}]`]: [] };
+
+      try {
+        console.log(
+          `Deleting scene '${scene.name}' from ${controllers.data.length} controllers`,
+        );
+
+        // Broadcast delete operation to all controllers
+        const { successCount, failureCount } = await broadcastToControllers(
+          controllers.data.filter((c) => c.ip_address), // Skip controllers without IP
+          async (controller) => {
+            const controllerName =
+              controller.hostname || controller.name || controller.ip_address;
+
+            const abort = createAbortTimeout(8000, () => {
+              console.log(`Timeout reached for controller ${controllerName}`);
+            });
+
+            try {
+              const response = await fetch(
+                `http://${controller.ip_address}/data`,
+                {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                  },
+                  body: JSON.stringify(payload),
+                  signal: abort.signal,
+                },
+              );
+
+              if (!response.ok) {
+                const errorText = await response.text();
+                if (errorText.includes("BadSelector")) {
+                  console.log(
+                    `Scene not found on ${controllerName}, already deleted`,
+                  );
+                } else {
+                  console.warn(`Error from ${controllerName}: ${errorText}`);
+                }
+              } else {
+                console.log(
+                  `✅ Successfully deleted scene from ${controllerName}`,
+                );
+              }
+            } finally {
+              abort.clear();
+            }
+          },
+          progressCallback,
+        );
+
+        console.log(
+          `Scene delete completed: ${successCount} succeeded, ${failureCount} failed`,
+        );
+
+        // Update local store
+        this.data.scenes = this.data.scenes.filter((s) => s.id !== scene.id);
+        console.log(`✅ Deleted local scene: ${scene.name}`);
+        console.log(`Scene delete completed successfully`);
+        return true;
+      } catch (error) {
+        console.error("❌ Critical error deleting scene:", error);
+        throw error;
+      } finally {
+        // Refresh data like other functions do
+        this.fetchData();
       }
     },
 
