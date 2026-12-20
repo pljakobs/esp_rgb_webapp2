@@ -841,14 +841,6 @@ export class ApiService {
     };
   }
 
-  async getChannelData(_controller = null) {
-    // No channels endpoint, this would be part of config
-    return {
-      jsonData: null,
-      error: { message: "No channels endpoint available, check config" },
-      status: null,
-    };
-  }
 
   // Additional real endpoints from webserver.cpp
   async scanNetworks(controller = null) {
@@ -1084,7 +1076,6 @@ export const {
   fetchApi,
   requestToController,
   getAppData,
-  getChannelData,
   getColorData,
   getNetworkData,
   getWifiData,
