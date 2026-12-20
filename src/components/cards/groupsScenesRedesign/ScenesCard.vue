@@ -55,9 +55,19 @@
               </div>
             </q-card-section>
             <q-separator />
-            <q-card-actions>
-              <q-btn color="primary" label="Apply" class="full-width" />
-              <q-btn flat label="Edit" @click="openScene = s" />
+            <q-card-actions class="row items-center q-gutter-sm">
+              <q-btn color="primary">
+                <template v-slot:default>
+                  <svgIcon name="play_arrow" size="18px" />
+                  <span class="q-ml-sm">Apply</span>
+                </template>
+              </q-btn>
+              <q-btn flat>
+                <template v-slot:default>
+                  <svgIcon name="edit" size="18px" />
+                  <span class="q-ml-sm">Edit</span>
+                </template>
+              </q-btn>
             </q-card-actions>
           </q-card>
         </div>
