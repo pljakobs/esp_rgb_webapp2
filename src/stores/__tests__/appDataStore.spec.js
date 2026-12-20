@@ -37,7 +37,6 @@ vi.mock("../controllersStore.js", () => ({
 vi.mock("../../services/api.js", () => ({
   apiService: {
     getData: vi.fn(),
-    getAppData: vi.fn(),
     fetchApi: vi.fn(),
     getDataFromController: vi.fn(),
     updateDataOnController: vi.fn(),

@@ -474,43 +474,13 @@ describe("ApiService", () => {
   });
 
   describe("Convenience Methods", () => {
-    it("should call fetchApi with correct endpoint for requestToController", async () => {
-      mockFetch.mockResolvedValueOnce({
-        status: 200,
-        json: async () => ({ status: "ok" }),
-      });
-
-      const result = await apiService.requestToController("test-endpoint");
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        "http://192.168.1.100/test-endpoint",
-        expect.any(Object),
-      );
-      expect(result.jsonData).toEqual({ status: "ok" });
-    });
-
-    it("should call fetchApi for getAppData", async () => {
-      mockFetch.mockResolvedValueOnce({
-        status: 200,
-        json: async () => ({ presets: {}, scenes: {} }),
-      });
-
-      const result = await apiService.getAppData();
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        "http://192.168.1.100/data",
-        expect.any(Object),
-      );
-      expect(result.jsonData).toEqual({ presets: {}, scenes: {} });
-    });
-
-    it("should call fetchApi for getColorData", async () => {
+    it("should call fetchApi for the color endpoint", async () => {
       mockFetch.mockResolvedValueOnce({
         status: 200,
         json: async () => ({ color: { hsv: { h: 180, s: 100, v: 75 } } }),
       });
 
-      const result = await apiService.getColorData();
+      const result = await apiService.fetchApi("color");
 
       expect(mockFetch).toHaveBeenCalledWith(
         "http://192.168.1.100/color",
@@ -519,21 +489,6 @@ describe("ApiService", () => {
       expect(result.jsonData).toEqual({
         color: { hsv: { h: 180, s: 100, v: 75 } },
       });
-    });
-
-    it("should pass controller parameter to convenience methods", async () => {
-      const customController = { ip_address: "192.168.1.250", name: "Custom" };
-      mockFetch.mockResolvedValueOnce({
-        status: 200,
-        json: async () => ({ status: "ok" }),
-      });
-
-      await apiService.getAppData(customController);
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        "http://192.168.1.250/data",
-        expect.any(Object),
-      );
     });
 
     it("should read /data from a specific controller via getDataFromController", async () => {

@@ -5,7 +5,6 @@ import {
   requestTimeout,
   maxRetries,
 } from "../stores/storeConstants";
-import useWebSocket, { wsStatus } from "./websocket.js";
 
 export class ApiService {
   constructor() {
@@ -334,99 +333,6 @@ export class ApiService {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  _canUseWebSocketForController(controller = null) {
-    if (!controller) {
-      return true;
-    }
-
-    const current = this.controllersStore.currentController;
-    if (!current?.ip_address || !controller?.ip_address) {
-      return false;
-    }
-
-    return String(current.ip_address) === String(controller.ip_address);
-  }
-
-  async fetchJsonRpc(method, params = {}, controller = null, timeoutMs = 1500) {
-    if (!this._canUseWebSocketForController(controller)) {
-      return {
-        jsonData: null,
-        error: { message: "websocket controller mismatch" },
-        status: null,
-      };
-    }
-
-    const ws = useWebSocket();
-    if (
-      ws.status?.value !== wsStatus.CONNECTED ||
-      typeof ws.request !== "function"
-    ) {
-      return {
-        jsonData: null,
-        error: { message: "websocket not connected" },
-        status: null,
-      };
-    }
-
-    try {
-      const payload = await ws.request(method, params, timeoutMs);
-      const jsonData = payload?.message ?? payload;
-      if (!jsonData || typeof jsonData !== "object") {
-        return {
-          jsonData: null,
-          error: { message: "invalid websocket payload" },
-          status: null,
-        };
-      }
-
-      return { jsonData, error: null, status: null };
-    } catch (error) {
-      return { jsonData: null, error, status: null };
-    }
-  }
-
-  async _dispatchAction(method, params = {}, controller = null, options = {}) {
-    const {
-      timeoutMs = 1200,
-      preferWebSocket = true,
-      allowHttpFallback = true,
-      httpEndpoint = method,
-      httpMethod = "POST",
-    } = options;
-
-    if (preferWebSocket) {
-      const wsResponse = await this.fetchJsonRpc(
-        method,
-        params,
-        controller,
-        timeoutMs,
-      );
-
-      if (!wsResponse.error && wsResponse.jsonData) {
-        return wsResponse;
-      }
-
-      if (!allowHttpFallback) {
-        return wsResponse;
-      }
-    }
-
-    if (!allowHttpFallback) {
-      return {
-        jsonData: null,
-        error: {
-          message: `No HTTP endpoint available for action '${method}'`,
-        },
-        status: null,
-      };
-    }
-
-    return this.fetchApi(httpEndpoint, controller, {
-      method: httpMethod,
-      body: params,
-    });
-  }
-
   async _executeChunkedPost(
     endpoint,
     targetController,
@@ -751,185 +657,30 @@ export class ApiService {
   }
 
   // Convenience methods for common API endpoints
-  async requestToController(endpoint, controller = null) {
-    return this.fetchApi(endpoint, controller);
-  }
-
-  async getAppData(controller = null) {
-    return this.fetchApi("data", controller);
-  }
-
-  async getColorData(controller = null) {
-    const wsResponse = await this.fetchJsonRpc("color", {}, controller);
-    if (!wsResponse.error && wsResponse.jsonData) {
-      return wsResponse;
-    }
-
-    return this.fetchApi("color", controller);
-  }
-
-  async getNetworkData(controller = null) {
-    const wsResponse = await this.fetchJsonRpc("networks", {}, controller);
-    if (!wsResponse.error && wsResponse.jsonData) {
-      return wsResponse;
-    }
-
-    return this.fetchApi("networks", controller);
-  }
-
-  async getWifiData(controller = null) {
-    return this.getNetworkData(controller);
-  }
-
-  async getSystemData(controller = null) {
-    // /system is POST-only for commands, use /info for system information
-    return this.getInfo(controller);
-  }
-
-  async getAnimationData(_controller = null) {
-    // No direct animation endpoint, but there are individual commands
-    return {
-      jsonData: null,
-      error: { message: "No animation data endpoint available" },
-      status: null,
-    };
-  }
-
-  async getToggles(_controller = null) {
-    // No toggles endpoint in webserver.cpp
-    return {
-      jsonData: null,
-      error: { message: "No toggles endpoint available" },
-      status: null,
-    };
-  }
-
-  async getTransition(_controller = null) {
-    // No transition endpoint in webserver.cpp
-    return {
-      jsonData: null,
-      error: { message: "No transition endpoint available" },
-      status: null,
-    };
-  }
-
-  async getScheduler(_controller = null) {
-    // No scheduler endpoint in webserver.cpp
-    return {
-      jsonData: null,
-      error: { message: "No scheduler endpoint available" },
-      status: null,
-    };
-  }
-
   async getConfig(controller = null) {
-    // jsonRpc is not implemented for Config
-    // const wsResponse = await this.fetchJsonRpc("config", {}, controller);
-    //   if (!wsResponse.error && wsResponse.jsonData) {
-    //     return wsResponse;
-    //   }
-
     return this.fetchApi("config", controller);
   }
 
-  async getNtpData(_controller = null) {
-    // No NTP endpoint, this would be part of config
-    return {
-      jsonData: null,
-      error: { message: "No NTP endpoint available, check config" },
-      status: null,
-    };
-  }
-
-
-  // Additional real endpoints from webserver.cpp
-  async scanNetworks(controller = null) {
-    return this._dispatchAction("scan_networks", {}, controller, {
-      httpEndpoint: "scan_networks",
-    });
-  }
-
-  async connect(data, controller = null) {
-    return this.fetchApi("connect", controller, { method: "POST", body: data });
-  }
-
   async systemCommand(data, controller = null) {
-    return this._dispatchAction("system", data, controller, {
-      httpEndpoint: "system",
+    return this.fetchApi("system", controller, {
+      method: "POST",
+      body: data,
     });
-  }
-
-  async toggleOn(data, controller = null) {
-    return this.setOn(data, controller);
-  }
-
-  async toggleOff(data, controller = null) {
-    return this.setOff(data, controller);
   }
 
   async setColor(data, controller = null) {
-    return this._dispatchAction("color", data, controller, {
-      httpEndpoint: "color",
-    });
-  }
-
-  async stopAction(data = {}, controller = null) {
-    return this._dispatchAction("stop", data, controller, {
-      httpEndpoint: "stop",
-    });
-  }
-
-  async skipAction(data = {}, controller = null) {
-    return this._dispatchAction("skip", data, controller, {
-      httpEndpoint: "skip",
-    });
-  }
-
-  async pauseAction(data = {}, controller = null) {
-    return this._dispatchAction("pause", data, controller, {
-      httpEndpoint: "pause",
-    });
-  }
-
-  async continueAction(data = {}, controller = null) {
-    return this._dispatchAction("continue", data, controller, {
-      httpEndpoint: "continue",
-    });
-  }
-
-  async blinkAction(data = {}, controller = null) {
-    return this._dispatchAction("blink", data, controller, {
-      httpEndpoint: "blink",
-    });
-  }
-
-  async toggleAction(data = {}, controller = null) {
-    return this._dispatchAction("toggle", data, controller, {
-      httpEndpoint: "toggle",
-    });
-  }
-
-  async directAction(data = {}, controller = null) {
-    // There is no HTTP /direct endpoint; this action is JSON-RPC-only.
-    return this._dispatchAction("direct", data, controller, {
-      allowHttpFallback: false,
+    return this.fetchApi("color", controller, {
+      method: "POST",
+      body: data,
     });
   }
 
   async setOn(data = {}, controller = null) {
-    return this._dispatchAction("on", data, controller, {
-      httpEndpoint: "on",
-    });
+    return this.fetchApi("on", controller, { method: "POST", body: data });
   }
 
   async setOff(data = {}, controller = null) {
-    return this._dispatchAction("off", data, controller, {
-      httpEndpoint: "off",
-    });
-  }
-
-  async getAllData(controller = null) {
-    return this.fetchApi("data", controller);
+    return this.fetchApi("off", controller, { method: "POST", body: data });
   }
 
   async getInfo(controller = null) {
@@ -963,16 +714,7 @@ export class ApiService {
   }
 
   async getData(controller = null) {
-    // Data is currently not implemented as websocket rpc
     return this.fetchApi("data", controller);
-  }
-
-  // POST methods - only for existing endpoints
-  async postAppData(data, controller = null) {
-    return this.fetchApi("data", controller, {
-      method: "POST",
-      body: data,
-    });
   }
 
   async postColorData(data, controller = null) {
@@ -1002,11 +744,6 @@ export class ApiService {
   // Legacy method support
   async getHosts(showAll = false) {
     return this.fetchApi(`hosts?all=${showAll}`);
-  }
-
-  async getColorFromController(ipAddress, options = {}) {
-    const controller = { ip_address: ipAddress };
-    return this.fetchApi("color", controller, options);
   }
 
   /**
@@ -1056,32 +793,12 @@ export const apiService = new ApiService();
 // Export individual methods for backward compatibility
 export const {
   fetchApi,
-  requestToController,
-  getAppData,
-  getColorData,
-  getNetworkData,
-  getWifiData,
-  getSystemData,
-  getAnimationData,
-  getToggles,
-  getTransition,
-  getScheduler,
   getConfig,
-  getNtpData,
-  getAllData,
   getInfo,
   getData,
-  postAppData,
   postColorData,
   postConfig,
   setColor,
-  stopAction,
-  skipAction,
-  pauseAction,
-  continueAction,
-  blinkAction,
-  toggleAction,
-  directAction,
   setOn,
   setOff,
 } = apiService;

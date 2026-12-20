@@ -175,7 +175,10 @@ export const useScenesStore = defineStore("scenes", {
         if (!controller.ip_address) continue;
 
         try {
-          const { jsonData: colorData, error } = await apiService.getColorFromController(controller.ip_address);
+          const { jsonData: colorData, error } = await apiService.fetchApi(
+            "color",
+            { ip_address: controller.ip_address },
+          );
           if (error) continue;
 
           console.log(`Got color data from ${controller.hostname}:`, colorData);

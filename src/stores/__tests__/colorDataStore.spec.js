@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 
 const mocks = vi.hoisted(() => ({
-  api: { postColorData: vi.fn(), getColorData: vi.fn() },
+  api: { postColorData: vi.fn(), fetchApi: vi.fn() },
 }));
 vi.mock("src/services/api.js", () => ({ apiService: mocks.api }));
 vi.mock("../controllersStore", () => ({
