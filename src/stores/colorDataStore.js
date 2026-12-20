@@ -92,7 +92,7 @@ export const useColorDataStore = defineStore("colorDataStore", {
       this.status = storeStatus.LOADING;
 
       try {
-        const { jsonData, error } = await apiService.getColorData();
+        const { jsonData, error } = await apiService.fetchApi("color");
         if (error) {
           throw error;
         }
@@ -192,7 +192,7 @@ export const useColorDataStore = defineStore("colorDataStore", {
         const activityAtRequest = colorUpdateSender.lastActivityAt;
         const revisionAtRequest = notificationRevision;
         try {
-          const { jsonData, error } = await apiService.getColorData();
+          const { jsonData, error } = await apiService.fetchApi("color");
           if (error) {
             throw error;
           }

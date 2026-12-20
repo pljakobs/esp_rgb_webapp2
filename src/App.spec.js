@@ -16,7 +16,6 @@ vi.mock("src/services/initializeStores", () => ({
 }));
 vi.mock("src/services/notifications", () => ({ default: vi.fn() }));
 vi.mock("src/services/appCommands", () => ({ default: vi.fn() }));
-vi.mock("src/services/logServices", () => ({ default: vi.fn() }));
 
 describe("Composition API app lifecycle", () => {
   let quasar;
