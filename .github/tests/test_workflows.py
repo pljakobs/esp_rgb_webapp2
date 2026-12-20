@@ -98,7 +98,7 @@ raise SystemExit('Forbidden git operation in policy test')
 
     def test_actual_branch_step(self):
         document = workflow("deploy.yml")
-        for branch in ("develop", "testing", "stable", "experimental", "5.0/develop", "5.1/develop"):
+        for branch in ("develop", "experimental"):
             for event_name in ("workflow_dispatch", "workflow_run"):
                 with self.subTest(branch=branch, event=event_name):
                     result = self.execute(step(document, "build", "Get branch name"), {
@@ -112,49 +112,28 @@ raise SystemExit('Forbidden git operation in policy test')
         source = self.directory / "src"
         source.mkdir()
         document = workflow("deploy.yml")
-        mappings = [
-            ("develop", "5.0", "develop", "5.0/develop"),
-            ("testing", "5.0", "testing", "5.0/testing"),
-            ("stable", "5.0", "prod", "5.0/prod"),
-            ("experimental", "5.1", "develop", "5.1/develop"),
-            ("5.0/prod", "5.0", "prod", "5.0/prod"),
-            ("5.1/testing", "5.1", "testing", "5.1/testing"),
-        ]
-        for source_branch, release_line, stage, release_ref in mappings:
+        for source_branch in ("develop", "experimental"):
             with self.subTest(branch=source_branch):
                 target = source / "version.js"
                 target.write_text("__APP_VERSION__ __APP_BRANCH__ __BUILD_NUMBER__ __BUILD_DATE__")
-                resolved = self.execute(step(document, "build", "Resolve release line and stage"), {
-                    "steps.get_branch.outputs.branch": source_branch,
-                })
-                self.assertEqual((resolved["release_line"], resolved["stage"], resolved["release_ref"]),
-                                 (release_line, stage, release_ref))
-                self.assertEqual(resolved["min_firmware"], f"V{release_line}")
-                self.assertEqual(resolved["max_firmware"], "")
                 result = self.execute(step(document, "build", "Create version file"), {
                     "github.run_number": "42",
-                    "steps.resolve_release.outputs.release_line": release_line,
-                    "steps.resolve_release.outputs.stage": stage,
-                    "steps.resolve_release.outputs.release_ref": release_ref,
+                    "steps.get_branch.outputs.branch": source_branch,
                 })
-                expected_version = f"V{release_line}-42-{stage}"
+                expected_version = f"V5.0-42-{source_branch}"
                 self.assertEqual(result["version"], expected_version)
-                self.assertIn(f"{expected_version} {release_ref} 42 ", target.read_text())
+                self.assertIn(f"{expected_version} {source_branch} 42 ", target.read_text())
                 self.assertNotIn("__APP_", target.read_text())
 
-    def test_webapp_publication_uses_its_own_firmware_line(self):
+    def test_webapp_publication_has_no_firmware_line_gating(self):
         document = workflow("deploy.yml")
-        resolved = self.execute(step(document, "build", "Resolve release line and stage"), {
-            "steps.get_branch.outputs.branch": "experimental",
-        })
-        self.assertEqual(resolved["release_ref"], "5.1/develop")
-        self.assertEqual(resolved["min_firmware"], "V5.1")
-        self.assertEqual(resolved["max_firmware"], "")
         outputs = document["jobs"]["build"]["outputs"]
-        self.assertIn("steps.resolve_release.outputs.max_firmware", outputs["max_firmware"])
+        self.assertNotIn("min_firmware", outputs)
+        self.assertNotIn("max_firmware", outputs)
         remote_script = step(document, "publish", "Deploy webapp to lightinator.de")["run"]
-        self.assertIn('MAX_FIRMWARE="${{ needs.build.outputs.max_firmware }}"', remote_script)
-        self.assertIn('PUBLISH_ARGS+=(--max-firmware "$MAX_FIRMWARE")', remote_script)
+        self.assertNotIn("--min-firmware", remote_script)
+        self.assertNotIn("--max-firmware", remote_script)
+        self.assertIn('WEBAPP_TYPE="debug"', remote_script)
 
     def test_external_spa_publish_does_not_require_firmware_bootstrap_pages(self):
         document = workflow("deploy.yml")
@@ -210,14 +189,12 @@ raise SystemExit('Forbidden git operation in policy test')
     def test_workflow_triggers_follow_current_supported_branches(self):
         tests = workflow("test.yml")
         deploy = workflow("deploy.yml")
-        expected = ["experimental", "develop", "testing", "stable"]
-        canonical = ["5.0/**", "5.1/**"]
-        self.assertEqual(tests["on"]["push"]["branches"], expected + canonical)
-        self.assertEqual(tests["on"]["pull_request"]["branches"], ["master"] + expected + canonical)
-        self.assertEqual(deploy["on"]["workflow_run"]["branches"], expected + canonical)
+        expected = ["develop", "experimental"]
+        self.assertEqual(tests["on"]["push"]["branches"], expected)
+        self.assertEqual(tests["on"]["pull_request"]["branches"], ["master"] + expected)
+        self.assertEqual(deploy["on"]["workflow_run"]["branches"], expected)
         options = deploy["on"]["workflow_dispatch"]["inputs"]["branch"]["options"]
-        self.assertEqual(options[:6], ["5.0/develop", "5.0/testing", "5.0/prod", "5.1/develop", "5.1/testing", "5.1/prod"])
-        self.assertEqual(options[6:], ["stable", "testing", "develop", "experimental"])
+        self.assertEqual(options, expected)
 
     def test_deploy_outputs_require_a_successful_same_repository_push(self):
         document = workflow("deploy.yml")

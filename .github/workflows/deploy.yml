@@ -385,8 +385,8 @@ jobs:
           mkdir -p "download/webui/${BRANCH}/latest"
 
           echo "Publishing webapp entry to SQLite for ${BRANCH} ${VERSION}..."
-          # No --min-firmware: the frontend gates features by capability,
-          # not by firmware version.
+          # No firmware-line gating: the frontend gates features by
+          # capability, not by firmware version.
           "$MANAGE_PYTHON" "$MANAGE_SCRIPT" version.json add-webapp "$BRANCH" "$VERSION" --type "$WEBAPP_TYPE" --files-json-b64 "$FILES_JSON_B64"
 
           # Update latest pointer
