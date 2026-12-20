@@ -789,16 +789,3 @@ export class ApiService {
 
 // Create and export a singleton instance
 export const apiService = new ApiService();
-
-// Export individual methods for backward compatibility
-export const {
-  fetchApi,
-  getConfig,
-  getInfo,
-  getData,
-  postColorData,
-  postConfig,
-  setColor,
-  setOn,
-  setOff,
-} = apiService;
