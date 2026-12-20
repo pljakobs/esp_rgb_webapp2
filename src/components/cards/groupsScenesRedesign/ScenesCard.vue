@@ -7,19 +7,19 @@
     />
     <template v-else>
       <div class="row items-center q-gutter-sm q-mb-md">
-        <q-btn color="primary" label="Capture Scene">
+        <q-btn color="primary">
           <template v-slot:default>
             <svgIcon name="photo" size="18px" />
             <span class="q-ml-sm">Capture Scene</span>
           </template>
         </q-btn>
-        <q-btn label="New Scene">
+        <q-btn>
           <template v-slot:default>
             <svgIcon name="add" size="18px" />
             <span class="q-ml-sm">New Scene</span>
           </template>
         </q-btn>
-        <q-btn flat label="Run Sync" class="q-ml-auto">
+        <q-btn flat class="q-ml-auto">
           <template v-slot:default>
             <svgIcon name="refresh" size="18px" />
             <span class="q-ml-sm">Run Sync</span>

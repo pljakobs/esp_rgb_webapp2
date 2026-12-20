@@ -5,7 +5,6 @@
       <q-btn
         flat
         dense
-        label="old UI"
         class="q-ml-auto"
         @click="$router.push('/GroupsAndScenes')"
       >

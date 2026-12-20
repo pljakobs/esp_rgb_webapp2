@@ -23,7 +23,7 @@
       </q-item>
     </q-list>
     <div class="row q-gutter-sm q-mt-md">
-      <q-btn color="primary" label="Run Sync">
+      <q-btn color="primary">
         <template v-slot:default>
           <svgIcon name="refresh" size="18px" />
           <span class="q-ml-sm">Run Sync</span>

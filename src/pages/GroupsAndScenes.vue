@@ -5,7 +5,6 @@
       <q-btn
         flat
         dense
-        label="Try the redesign prototype"
         @click="$router.push('/GroupsScenesRedesign')"
       >
         <template v-slot:default>

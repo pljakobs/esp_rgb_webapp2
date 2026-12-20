@@ -2,12 +2,7 @@
   <div>
     <div class="row items-center q-mb-md">
       <div class="text-subtitle1">Groups</div>
-      <q-btn
-        color="primary"
-        label="New Group"
-        dense
-        class="q-ml-auto"
-      >
+      <q-btn color="primary" dense class="q-ml-auto">
         <template v-slot:default>
           <svgIcon name="add" size="18px" />
           <span class="q-ml-sm">New Group</span>

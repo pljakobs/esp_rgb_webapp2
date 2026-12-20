@@ -1,17 +1,13 @@
 <template>
   <div>
     <div class="row items-center q-gutter-sm q-mb-md">
-      <q-btn flat dense label="Back" @click="$emit('back')">
+      <q-btn flat dense @click="$emit('back')">
         <template v-slot:default>
           <svgIcon name="arrow_drop_down" size="18px" class="rotate-90" />
           <span class="q-ml-sm">Back</span>
         </template>
       </q-btn>
-      <q-btn
-        color="primary"
-        :label="playing ? 'Pause' : 'Preview'"
-        @click="togglePlay"
-      >
+      <q-btn color="primary" @click="togglePlay">
         <template v-slot:default>
           <svgIcon
             :name="playing ? 'timer' : 'play_arrow'"
@@ -20,13 +16,7 @@
           <span class="q-ml-sm">{{ playing ? "Pause" : "Preview" }}</span>
         </template>
       </q-btn>
-      <q-btn
-        flat
-        dense
-        label="Stop"
-        :disable="!playing"
-        @click="stopPlay"
-      >
+      <q-btn flat dense :disable="!playing" @click="stopPlay">
         <template v-slot:default>
           <svgIcon name="close" size="18px" />
           <span class="q-ml-sm">Stop</span>
