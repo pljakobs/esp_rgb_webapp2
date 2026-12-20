@@ -260,8 +260,7 @@
       "gateTooltip": "Pauzeert de spread-spectrum-frequentiesweep zolang een brandend kanaal onder dit percentage is gedimd. Frequentiewisselingen kunnen bij lage helderheid zichtbare storingen veroorzaken, terwijl de EMI-energie daar toch al laag is. 0 = altijd sweepen (zonder drempel).",
       "phaseShift": "Faseverschuivingsinstellingen",
       "phaseShiftMode": "Faseverschuivingsmodus",
-      "resetChanges": "Alle wijzigingen ongedaan maken",
-      "gateRequires": "The spread-spectrum brightness gate requires firmware {version} or newer."
+      "resetChanges": "Alle wijzigingen ongedaan maken"
     },
     "colorModel": {
       "title": "Lichtconfiguratie",
@@ -345,8 +344,7 @@
       },
       "defaultFade": "Default fade time (ms)",
       "defaultFadeHint": "Applied to ordinary colour changes. 0 means an immediate step.",
-      "defaultFadeRange": "Valid range: 0-60000 ms",
-      "defaultFadeRequires": "Default fade time requires firmware {version} or newer."
+      "defaultFadeRange": "Valid range: 0-60000 ms"
     },
     "webappUpdate": {
       "title": "Webapp bijwerken",
@@ -397,8 +395,7 @@
       "confirmMessage": "Restore the snapshot from {time}? The controller will reboot.",
       "confirmCrossGen": "This snapshot was created by firmware {fw} (API {api}) and may not be compatible with the running firmware. Restore it anyway? The controller will reboot.",
       "forceRestore": "Force restore",
-      "id": "ID",
-      "requiresFirmware": "On-controller backups require firmware {version} or newer."
+      "id": "ID"
     },
     "saveRestoreConfig": {
       "title": "Save / restore configuration",

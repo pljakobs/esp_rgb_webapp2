@@ -260,8 +260,7 @@
       "gateTooltip": "Παύει τη σάρωση συχνότητας του διεσπαρμένου φάσματος όσο κάποιο αναμμένο κανάλι βρίσκεται κάτω από αυτό το ποσοστό. Οι αλλαγές συχνότητας μπορεί να προκαλέσουν ορατά σφάλματα σε χαμηλή φωτεινότητα, όπου η ενέργεια EMI είναι ούτως ή άλλως χαμηλή. 0 = συνεχής σάρωση (χωρίς κατώφλι).",
       "phaseShift": "Ρυθμίσεις μετατόπισης φάσης",
       "phaseShiftMode": "Λειτουργία μετατόπισης φάσης",
-      "resetChanges": "Επαναφορά όλων των αλλαγών",
-      "gateRequires": "The spread-spectrum brightness gate requires firmware {version} or newer."
+      "resetChanges": "Επαναφορά όλων των αλλαγών"
     },
     "colorModel": {
       "title": "Διαμόρφωση φωτιστικών",
@@ -345,8 +344,7 @@
       },
       "defaultFade": "Default fade time (ms)",
       "defaultFadeHint": "Applied to ordinary colour changes. 0 means an immediate step.",
-      "defaultFadeRange": "Valid range: 0-60000 ms",
-      "defaultFadeRequires": "Default fade time requires firmware {version} or newer."
+      "defaultFadeRange": "Valid range: 0-60000 ms"
     },
     "webappUpdate": {
       "title": "Ενημέρωση Webapp",
@@ -397,8 +395,7 @@
       "confirmMessage": "Restore the snapshot from {time}? The controller will reboot.",
       "confirmCrossGen": "This snapshot was created by firmware {fw} (API {api}) and may not be compatible with the running firmware. Restore it anyway? The controller will reboot.",
       "forceRestore": "Force restore",
-      "id": "ID",
-      "requiresFirmware": "On-controller backups require firmware {version} or newer."
+      "id": "ID"
     },
     "saveRestoreConfig": {
       "title": "Save / restore configuration",

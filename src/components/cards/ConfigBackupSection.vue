@@ -1,15 +1,5 @@
 <template>
-  <q-card-section v-if="featureUnsupported">
-    <div class="text-caption">
-      {{
-        $t("cards.configBackup.requiresFirmware", {
-          version: minimumFirmware,
-        })
-      }}
-    </div>
-  </q-card-section>
-
-  <q-card-section v-else>
+  <q-card-section>
     <div class="text-caption q-mb-md">
       {{ $t("cards.configBackup.description") }}
     </div>
@@ -82,48 +72,28 @@
 </template>
 
 <script>
-import { ref, computed, watch, onMounted } from "vue";
+import { ref, watch, onMounted } from "vue";
 import { Dialog } from "quasar";
 import { useI18n } from "vue-i18n";
 import { apiService } from "src/services/api.js";
-import {
-  firmwareFeatureMinimums,
-  supportsFirmwareFeature,
-} from "src/services/firmwareFeatures";
 import { useControllersStore } from "src/stores/controllersStore";
-import { infoDataStore } from "src/stores/infoDataStore";
 
 export default {
   name: "ConfigBackupSection",
   setup() {
     const { t } = useI18n();
     const controllers = useControllersStore();
-    const infoData = infoDataStore();
 
     const backups = ref([]);
     const loading = ref(false);
     const loaded = ref(false);
     const available = ref(true);
-    // Set when the endpoint itself answers 404, even if the reported
-    // firmware version looked new enough.
+    // Set when the endpoint itself answers 404: the controller does not
+    // expose the backup API, so no restore controls are offered.
     const probeUnsupported = ref(false);
     const restoringId = ref(null);
     const message = ref("");
     const error = ref("");
-
-    const minimumFirmware = firmwareFeatureMinimums.configBackup;
-    const versionUnsupported = computed(
-      () =>
-        supportsFirmwareFeature(
-          "configBackup",
-          infoData.data?.app?.git_version,
-        ) === false,
-    );
-    // Feature detection, in order of authority: version only short-circuits
-    // requests that cannot succeed, while an absent endpoint always wins.
-    const featureUnsupported = computed(
-      () => probeUnsupported.value || versionUnsupported.value,
-    );
 
     const shortHash = (value) => {
       if (!value || typeof value !== "string") return "—";
@@ -139,11 +109,6 @@ export default {
     };
 
     const loadBackups = async () => {
-      if (versionUnsupported.value) {
-        backups.value = [];
-        loaded.value = true;
-        return;
-      }
       loading.value = true;
       error.value = "";
       message.value = "";
@@ -254,29 +219,12 @@ export default {
       },
     );
 
-    // The firmware version often arrives after the first render. Re-evaluate
-    // as soon as it is known so an old controller is never probed for an
-    // endpoint it cannot have.
-    watch(
-      () => infoData.data?.app?.git_version,
-      () => {
-        if (versionUnsupported.value) {
-          backups.value = [];
-          loaded.value = true;
-          return;
-        }
-        probeUnsupported.value = false;
-        loadBackups();
-      },
-    );
-
     return {
       backups,
       loading,
       loaded,
       available,
-      featureUnsupported,
-      minimumFirmware,
+      probeUnsupported,
       restoringId,
       message,
       error,

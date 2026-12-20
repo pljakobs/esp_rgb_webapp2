@@ -257,18 +257,6 @@
                   </InfoTooltip>
                 </q-input>
               </div>
-              <div
-                v-else-if="spreadSpectrumGateUnsupported"
-                class="col-12 col-md-4 flex items-center"
-              >
-                <div class="text-caption text-grey-7">
-                  {{
-                    $t("cards.controllerConfig.gateRequires", {
-                      version: spreadSpectrumGateMinimum,
-                    })
-                  }}
-                </div>
-              </div>
             </div>
           </div>
         </q-expansion-item>
