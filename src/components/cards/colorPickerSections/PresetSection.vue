@@ -105,7 +105,6 @@
 import { ref, computed, onMounted } from "vue";
 import { colors, Dialog } from "quasar";
 import { useAppDataStore } from "src/stores/appDataStore";
-import { useControllersStore } from "src/stores/controllersStore";
 import RawBadge from "src/components/RawBadge.vue";
 import DeleteItemDialog from "src/components/Dialogs/deleteItemDialog.vue";
 import DeleteAllPresetsDialog from "src/components/Dialogs/deleteAllPresetsDialog.vue";
@@ -139,9 +138,6 @@ export default {
   emits: ["update:modelValue"],
   setup(props, { emit }) {
     const appData = useAppDataStore();
-    const controllers = useControllersStore();
-    const selectedPreset = ref(null);
-    const selectedControllers = ref([]);
     const selectedPresetId = ref(props.modelValue?.Preset?.id || null);
 
     onMounted(() => {

@@ -402,7 +402,6 @@ export default defineComponent({
       const infoData = infoDataStore();
       const colorData = useColorDataStore();
       const appData = useAppDataStore();
-      const intervalId = ref(null);
 
       const languageOptions = [
         { label: "English", value: "en" },

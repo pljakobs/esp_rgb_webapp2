@@ -13,7 +13,7 @@ function analyzeStats(stats) {
   const nodeMetas = stats.nodeMetas;
 
   // Iterate through nodeMetas to find TypeScript references
-  for (const [key, value] of Object.entries(nodeMetas)) {
+  for (const [, value] of Object.entries(nodeMetas)) {
     if (value.id && value.id.includes("typescript")) {
       typeScriptModules.push({
         id: value.id,

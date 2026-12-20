@@ -255,7 +255,6 @@
 import { computed, onMounted, ref } from "vue";
 import { Dialog, colors, Notify } from "quasar";
 import { useAppDataStore } from "src/stores/appDataStore";
-import { useControllersStore } from "src/stores/controllersStore";
 import { useScenesStore } from "src/stores/scenesStore";
 import { storeStatus } from "src/stores/storeConstants";
 import MyCard from "src/components/myCard.vue";
@@ -274,7 +273,6 @@ export default {
   },
   setup() {
     const appData = useAppDataStore();
-    const controllersStore = useControllersStore();
     const scenesStore = useScenesStore();
 
     // Console logger state
@@ -398,10 +396,7 @@ export default {
         }
       }
 
-      // Store the dialog reference
-      let dialogRef;
-
-      dialogRef = Dialog.create({
+      Dialog.create({
         component: sceneDialog,
         componentProps: sceneToEdit ? { scene: sceneToEdit } : undefined,
         persistent: true,
@@ -619,7 +614,7 @@ export default {
             if (typeof arg === "object") {
               try {
                 return JSON.stringify(arg, null, 2);
-              } catch (e) {
+              } catch {
                 return String(arg);
               }
             }

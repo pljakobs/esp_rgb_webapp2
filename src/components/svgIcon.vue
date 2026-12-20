@@ -325,8 +325,6 @@ export default {
 
       // TEMPORARY: Skip cache for corrupted URLs
       const skipCache = props.name.includes("[object Object]");
-      if (skipCache) {
-      }
 
       // Check cache first (24 hour expiry) - but skip for corrupted URLs
       if (!skipCache) {
@@ -344,7 +342,7 @@ export default {
             } else {
               localStorage.removeItem(cacheKey);
             }
-          } catch (parseError) {
+          } catch {
             localStorage.removeItem(cacheKey);
           }
         } else {
@@ -465,7 +463,7 @@ export default {
         // - materialsymbolsrounded/search/default/24px.svg
         // - materialsymbolssharp/lightbulb/default/24px.svg
 
-        const match = url.match(/materialsymbols([^\/]*?)\/([^\/]+)\//);
+        const match = url.match(/materialsymbols([^/]*?)\/([^/]+)\//);
         if (match) {
           const variant = match[1] || "outlined"; // default to outlined if empty
           const iconName = match[2];
@@ -485,7 +483,7 @@ export default {
         }
         const key = `url-${Math.abs(hash)}`;
         return key;
-      } catch (error) {
+      } catch {
         // Fallback if everything fails
         const key = url.replace(/[^a-zA-Z0-9]/g, "").substring(url.length - 20);
         return key;
@@ -499,7 +497,7 @@ export default {
 
       // Extract the current variant and icon name
       const match = originalUrl.match(
-        /materialsymbols([^\/]*?)\/([^\/]+)\/(.+)$/,
+        /materialsymbols([^/]*?)\/([^/]+)\/(.+)$/,
       );
       if (!match) {
         return null;
@@ -545,7 +543,7 @@ export default {
             svgContent.value = cacheData.content;
             return;
           }
-        } catch (e) {
+        } catch {
           localStorage.removeItem(cacheKey);
         }
       }

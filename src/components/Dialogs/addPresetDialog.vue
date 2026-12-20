@@ -124,7 +124,7 @@ export default {
   },
   emits: ["close", "save", "abort", ...useDialogPluginComponent.emits],
   setup(props, { emit }) {
-    const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
+    const { dialogRef, onDialogHide, onDialogCancel } =
       useDialogPluginComponent();
 
     const presetName = ref("");
@@ -245,6 +245,8 @@ export default {
           };
         }
       }
+      // Incomplete preset: no badge to show.
+      return null;
     });
 
     const verifyPresetName = () => {

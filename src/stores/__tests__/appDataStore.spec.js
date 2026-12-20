@@ -53,7 +53,7 @@ vi.mock("../../services/api.js", () => ({
 
 vi.mock("../../services/tools.js", () => ({
   makeID: vi.fn(() => "test-id-" + Math.random().toString(36).substr(2, 9)),
-  createAbortTimeout: vi.fn((timeoutMs, onTimeout) => ({
+  createAbortTimeout: vi.fn(() => ({
     controller: { abort: vi.fn() },
     signal: {},
     clear: vi.fn(),
@@ -65,7 +65,7 @@ vi.mock("../../services/tools.js", () => ({
       try {
         await operation(controller);
         successCount++;
-      } catch (error) {
+      } catch {
         failureCount++;
       }
       if (onProgress)
@@ -362,12 +362,6 @@ describe("AppDataStore", () => {
     });
 
     it("should respect abort operation flag", async () => {
-      const preset = {
-        id: "test-preset",
-        name: "Test Preset",
-        color: { hsv: { h: 180, s: 100, v: 75 } },
-      };
-
       // Verify abortSaveOperation flag exists and can be set
       expect(store.abortSaveOperation).toBe(false);
       store.abortSaveOperation = true;
@@ -457,8 +451,6 @@ describe("AppDataStore", () => {
     });
 
     it("should have abort mechanism available", async () => {
-      const preset = { id: "preset1", name: "Preset 1" };
-      const initialLength = store.data.presets.length;
 
       // Verify abort flag can be set
       store.abortSaveOperation = false;

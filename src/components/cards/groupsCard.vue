@@ -287,7 +287,7 @@ export default {
 
       isLoading.value = true;
       try {
-        await appData.saveGroup(group, (completed, total) => {
+        await appData.saveGroup(group, () => {
           // Optional: Show progress if needed
           // console.log(`Save progress: ${completed}/${total}`);
         });
@@ -316,7 +316,7 @@ export default {
 
         isLoading.value = true;
         try {
-          await appData.deleteGroup(group, (completed, total) => {
+          await appData.deleteGroup(group, () => {
             // Optional: Show progress if needed
             // console.log(`Delete progress: ${completed}/${total}`);
           });

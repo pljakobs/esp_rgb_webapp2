@@ -622,17 +622,13 @@ export default {
             clearInterval(interval);
             window.location.href = `http://${ip}`;
           }
-        } catch (e) {}
+        } catch {
+          // Ping failed (no response yet); keep polling until max attempts.
+        }
         if (attempts >= maxAttempts) {
           clearInterval(interval);
         }
       }, 1000);
-    };
-
-    const restartController = () => {
-      import("src/services/systemCommands.js").then((m) =>
-        m.default.restartController(),
-      );
     };
 
     // Countdown then poll for reconnect (firmware restart triggered by pin config change)

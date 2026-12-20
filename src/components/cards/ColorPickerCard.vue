@@ -123,7 +123,6 @@ import RawSection from "src/components/cards/colorPickerSections/RawSection.vue"
 import PresetSection from "src/components/cards/colorPickerSections/PresetSection.vue";
 import MyCard from "src/components/myCard.vue";
 import addPresetDialog from "src/components/Dialogs/addPresetDialog.vue";
-import deleteItemDialog from "src/components/Dialogs/deleteItemDialog.vue";
 import { useVirtualLightsStore } from "src/stores/virtualLightsStore";
 import { useLightPresetsStore } from "src/stores/lightPresetsStore";
 import LightPresetSection from "./colorPickerSections/LightPresetSection.vue";
@@ -331,7 +330,7 @@ export default {
         }
       };
 
-      const dialog = Dialog.create({
+      Dialog.create({
         component: addPresetDialog,
         componentProps: {
           presetType: presetData.type,

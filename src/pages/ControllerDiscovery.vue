@@ -138,7 +138,6 @@
 
 <script>
 import { ref, onMounted, onUnmounted } from "vue";
-import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useQuasar } from "quasar";
 import {
@@ -202,7 +201,7 @@ export default {
       try {
         const found = await scanForControllers({
           timeout: SCAN_TIMEOUT,
-          onProgress: (progress) => {
+          onProgress: () => {
             // Optionally handle progress
           },
         });

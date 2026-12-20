@@ -171,7 +171,7 @@ async function downloadAllIcons() {
     try {
       await downloadIcon(iconName);
       successful++;
-    } catch (error) {
+    } catch {
       failed++;
     }
 
@@ -195,6 +195,8 @@ async function downloadAllIcons() {
 }
 
 // Alternative function to try different Material Design endpoints
+// (kept for manual use; not wired into the main download loop)
+// eslint-disable-next-line no-unused-vars
 async function tryAlternativeDownload(iconName) {
   const alternatives = [
     `https://raw.githubusercontent.com/google/material-design-icons/master/src/social/${iconName}/materialicons/24px.svg`,
@@ -210,7 +212,7 @@ async function tryAlternativeDownload(iconName) {
       console.log(`Trying alternative URL for ${iconName}: ${url}`);
       await downloadFromUrl(url, iconName);
       return true;
-    } catch (error) {
+    } catch {
       continue;
     }
   }

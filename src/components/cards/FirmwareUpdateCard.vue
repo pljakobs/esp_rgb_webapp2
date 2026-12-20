@@ -36,7 +36,7 @@
 
 <script>
 import { reactive, ref, nextTick, createApp, h, onUnmounted, watch } from "vue";
-import { Dialog, Notify } from "quasar";
+import { Dialog } from "quasar";
 import { configDataStore } from "src/stores/configDataStore";
 import { infoDataStore, normalizeInfoData } from "src/stores/infoDataStore";
 import { useControllersStore } from "src/stores/controllersStore";

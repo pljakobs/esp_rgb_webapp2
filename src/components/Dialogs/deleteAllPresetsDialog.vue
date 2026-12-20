@@ -73,7 +73,7 @@ export default {
   name: "deleteAllPresetsDialog",
   emits: [...useDialogPluginComponent.emits],
   setup() {
-    const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
+    const { dialogRef, onDialogHide, onDialogCancel } =
       useDialogPluginComponent();
 
     const appData = useAppDataStore();

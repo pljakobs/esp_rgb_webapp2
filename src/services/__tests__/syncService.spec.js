@@ -15,9 +15,9 @@ vi.mock("../../stores/controllersStore.js", () => ({
 }));
 
 vi.mock("../schemaValidator.js", () => ({
-  validatePreset: vi.fn((preset) => ({ valid: true, errors: [] })),
-  validateScene: vi.fn((scene) => ({ valid: true, errors: [] })),
-  validateGroup: vi.fn((group) => ({ valid: true, errors: [] })),
+  validatePreset: vi.fn(() => ({ valid: true, errors: [] })),
+  validateScene: vi.fn(() => ({ valid: true, errors: [] })),
+  validateGroup: vi.fn(() => ({ valid: true, errors: [] })),
 }));
 
 // Mock window object for getCurrentControllerId tests
@@ -447,7 +447,7 @@ describe("SyncService", () => {
 
       try {
         await syncPromise;
-      } catch (e) {
+      } catch {
         // Error expected
       }
 

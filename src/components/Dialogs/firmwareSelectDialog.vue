@@ -210,7 +210,7 @@ export default {
   },
   emits: [...useDialogPluginComponent.emits],
 
-  setup(props, { emit }) {
+  setup(props) {
     const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
       useDialogPluginComponent();
 
@@ -263,16 +263,6 @@ export default {
         default:
           return "primary";
       }
-    };
-
-    // Safely get unique branches from firmware options
-    const getUniqueBranches = () => {
-      if (!props.firmwareOptions || !Array.isArray(props.firmwareOptions)) {
-        return [];
-      }
-      return [
-        ...new Set(props.firmwareOptions.map((fw) => fw.branch || "stable")),
-      ];
     };
 
     // Available branches
@@ -405,7 +395,7 @@ export default {
       try {
         const date = new Date(dateStr);
         return date.toLocaleDateString();
-      } catch (e) {
+      } catch {
         return dateStr;
       }
     };
@@ -460,38 +450,6 @@ export default {
       // Send the selected firmware back to the parent
       onDialogOK(preparedFirmware);
     };
-    const compareVersions = (version1, version2) => {
-      // Extract version components (only consider major.minor-build)
-      const extractComponents = (ver) => {
-        // Match patterns like "1.2-3" or "1.2.3-4"
-        const match = /^(\d+)\.(\d+)(?:\.\d+)?-(\d+)/.exec(ver);
-        if (match) {
-          return {
-            major: parseInt(match[1], 10),
-            minor: parseInt(match[2], 10),
-            build: parseInt(match[3], 10),
-          };
-        }
-        return { major: 0, minor: 0, build: 0 }; // Default if pattern doesn't match
-      };
-
-      const v1 = extractComponents(version1);
-      const v2 = extractComponents(version2);
-
-      // Compare major version
-      if (v1.major !== v2.major) {
-        return v1.major - v2.major;
-      }
-
-      // If major is the same, compare minor version
-      if (v1.minor !== v2.minor) {
-        return v1.minor - v2.minor;
-      }
-
-      // If major and minor are the same, compare build
-      return v1.build - v2.build;
-    };
-
     // Determine the button label based on version comparison
     const updateButtonLabel = computed(() => {
       if (!selectedFirmware.value) return "Update";

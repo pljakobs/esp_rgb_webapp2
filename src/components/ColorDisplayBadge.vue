@@ -31,7 +31,6 @@ import { computed } from "vue";
 import { colors } from "quasar";
 import RawBadge from "src/components/RawBadge.vue";
 import { getPresetName } from "src/services/tools.js";
-import { useAppDataStore } from "src/stores/appDataStore";
 
 const { hsvToRgb } = colors;
 
@@ -47,8 +46,6 @@ export default {
     },
   },
   setup(props) {
-    const appData = useAppDataStore();
-
     const rgbColor = computed(() => {
       if (props.color?.hsv) {
         // Provide default values for any missing HSV properties

@@ -109,37 +109,6 @@ export default {
       emit("color-type-change", type);
     };
 
-    const ensureValidColor = (color) => {
-      if (!color) return { hsv: { h: 0, s: 100, v: 100 } };
-
-      if (color.hsv) {
-        return {
-          hsv: {
-            h: color.hsv.h ?? 0,
-            s: color.hsv.s ?? 100,
-            v: color.hsv.v ?? 100,
-          },
-        };
-      }
-
-      if (color.raw) {
-        return {
-          raw: {
-            r: color.raw.r ?? 255,
-            g: color.raw.g ?? 0,
-            b: color.raw.b ?? 0,
-          },
-        };
-      }
-
-      if (color.Preset?.id) {
-        return color; // Preset with ID is valid
-      }
-
-      // Default fallback
-      return { hsv: { h: 0, s: 100, v: 100 } };
-    };
-
     return {
       colorType,
       displayValue,

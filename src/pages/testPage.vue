@@ -25,7 +25,6 @@
 import { ref, onMounted } from "vue";
 import { Dark } from "quasar";
 import { infoDataStore } from "src/stores/infoDataStore";
-import groupsCard from "src/components/cards/groupsCard.vue";
 import { makeID } from "src/services/tools.js";
 
 export default {

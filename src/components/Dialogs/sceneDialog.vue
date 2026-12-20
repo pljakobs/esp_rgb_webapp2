@@ -183,20 +183,8 @@ export default {
     TransitionPanel,
     InfoTooltip,
   },
-  props: {
-    scene: {
-      type: Object,
-      default: () => ({
-        id: "",
-        name: "",
-        group_id: "",
-        settings: [],
-        ts: Date.now(),
-      }),
-    },
-  },
   emits: ["ok", "hide"],
-  setup(props, { emit }) {
+  setup(_props, { emit, attrs }) {
     const dialogRef = ref(null);
     const appData = useAppDataStore();
     const controllersStore = useControllersStore();
@@ -207,9 +195,11 @@ export default {
     // Make queueOptions available to components
     const queueOptions = QUEUE_OPTIONS;
 
-    // Create a local copy of the scene to avoid modifying the prop directly
+    // Local editable copy of the scene. Seeded from the `scene` attribute
+    // (passed undeclared so the template can bind to this local copy without
+    // a prop/ref name collision — see vue/no-dupe-keys).
     const scene = ref(
-      props.scene ? JSON.parse(JSON.stringify(props.scene)) : null,
+      attrs.scene ? JSON.parse(JSON.stringify(attrs.scene)) : null,
     );
 
     // Tracking for save progress
@@ -452,7 +442,7 @@ export default {
     };
 
     // When the group changes, update controller settings
-    const onGroupChange = (groupId) => {
+    const onGroupChange = () => {
       if (!scene.value) return;
 
       try {
@@ -718,7 +708,8 @@ export default {
 
     return {
       dialogRef,
-      scene,
+      // local editable copy shadows the `scene` prop in the template
+      scene: scene,
       isEditMode,
       controllersInGroup,
       groupOptions,

@@ -55,7 +55,7 @@ export const useControllersStore = defineStore("controllersStore", {
       return null;
     },
 
-    async fetchData(retryCount = 0) {
+    async fetchData() {
       try {
         infoDataStore();
         console.log("controllers start fetching data");

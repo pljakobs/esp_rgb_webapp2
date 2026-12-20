@@ -114,7 +114,7 @@
 </template>
 
 <script>
-/* eslint-disable vue/no-mutating-props, no-unused-vars */
+/* eslint-disable vue/no-mutating-props */
 import { computed, watch } from "vue";
 import mySelect from "src/components/mySelect.vue";
 import InfoTooltip from "src/components/InfoTooltip.vue";

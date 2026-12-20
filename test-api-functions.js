@@ -46,7 +46,8 @@ class TestApiService {
 
   async requestToController(endpoint, controller, options = {}) {
     const url = `http://${controller.ip_address}/${endpoint}`;
-    const { timeout = this.REQUEST_TIMEOUT, ...fetchOptions } = options;
+    const fetchOptions = { ...options };
+    delete fetchOptions.timeout;
     
     try {
       const response = await fetch(url, fetchOptions);

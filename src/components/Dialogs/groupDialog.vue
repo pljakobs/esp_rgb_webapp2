@@ -77,7 +77,6 @@
 import { ref, computed, watch, nextTick } from "vue";
 import { useControllersStore } from "src/stores/controllersStore";
 import { useAppDataStore } from "src/stores/appDataStore";
-import { infoDataStore } from "src/stores/infoDataStore";
 import { useDialogPluginComponent } from "quasar";
 import { makeID } from "src/services/tools";
 
@@ -96,11 +95,10 @@ export default {
   },
   emits: ["ok", "hide", "cancel", "progress", ...useDialogPluginComponent.emits],
   setup(props, { emit }) {
-    const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
+    const { dialogRef, onDialogHide, onDialogCancel } =
       useDialogPluginComponent();
     const controllersStore = useControllersStore();
     const appData = useAppDataStore();
-    const infoData = infoDataStore();
     const groupName = ref("");
     const internalSelectedControllers = ref([]);
     const isEditMode = computed(() => !!props.group);
@@ -120,7 +118,6 @@ export default {
     const controllersList = computed(() => {
       try {
         const controllers = controllersStore.data;
-        const localDeviceId = infoData.data.deviceid;
         if (!controllers) {
           return [];
         }

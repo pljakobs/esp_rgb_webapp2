@@ -1,19 +1,7 @@
-import { ref, computed, watch } from "vue";
+import { watch } from "vue";
 import { defineStore } from "pinia";
 import { useAppDataStore } from "src/stores/appDataStore";
-import { useControllersStore } from "src/stores/controllersStore";
-import {
-  getControllerInfo,
-  makeID,
-  getControllersInGroup,
-  getPresetName,
-} from "src/services/tools";
-import {
-  saveGroup as saveGroupUtil,
-  saveScene as saveSceneUtil,
-  deleteGroup as deleteGroupUtil,
-  deleteScene as deleteSceneUtil,
-} from "src/services/saveDelete";
+import { getControllerInfo, makeID, getControllersInGroup } from "src/services/tools";
 import { apiService } from "src/services/api.js";
 
 export const useScenesStore = defineStore("scenes", {
@@ -177,7 +165,6 @@ export const useScenesStore = defineStore("scenes", {
     },
 
     async snapshotScene(group) {
-      const controllers = useControllersStore();
       const groupControllers = getControllersInGroup(group);
       const settings = [];
 

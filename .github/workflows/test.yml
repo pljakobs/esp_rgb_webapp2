@@ -36,7 +36,9 @@ jobs:
         run: npm ci --legacy-peer-deps
 
       - name: Lint
-        run: npm run lint -- --max-warnings=999
+        # Only vue/no-mutating-props remains as a warning (deferred to #357);
+        # everything else is an error. Keep this low so new warnings can't pile up.
+        run: npm run lint -- --max-warnings=5
 
       - name: Run frontend unit tests
         run: npm test
