@@ -1,6 +1,15 @@
 <template>
   <div class="interaction-page">
     <scenesCard :collapsed="false" />
+    <div class="row justify-center q-mt-md">
+      <q-btn
+        flat
+        dense
+        icon="science"
+        label="Try the redesign prototype"
+        @click="$router.push('/GroupsScenesRedesign')"
+      />
+    </div>
   </div>
 </template>
 
