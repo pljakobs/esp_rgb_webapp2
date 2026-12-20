@@ -3,21 +3,13 @@ name: Frontend Tests
 on:
   push:
     branches:
-      - experimental
       - develop
-      - testing
-      - stable
-      - '5.0/**'
-      - '5.1/**'
+      - experimental
   pull_request:
     branches:
       - master
-      - experimental
       - develop
-      - testing
-      - stable
-      - '5.0/**'
-      - '5.1/**'
+      - experimental
 
 jobs:
   test:
