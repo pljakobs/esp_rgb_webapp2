@@ -60,6 +60,14 @@ A **Favorite** is an attribute of the item, not a separate item type.
 Favorites are per-**Light** and local to the **Controller** that stores them;
 they are not synced swarm-wide.
 
+### Release
+
+**Feed**:
+A hosted webapp build channel identified by a single word (`develop`,
+`experimental`). Each **Feed** publishes the latest build under its own
+entry; firmware selects a **Feed** to update from. There is one webapp
+line — feeds are not per firmware version.
+
 ### Coherence
 
 **Sync**:
