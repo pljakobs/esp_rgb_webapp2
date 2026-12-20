@@ -357,8 +357,6 @@
 import { ref, onMounted, computed, watch } from "vue";
 import { useQuasar, Dialog } from "quasar";
 import { configDataStore } from "src/stores/configDataStore";
-import { storeStatus } from "src/stores/storeConstants";
-import { firmwareFeatureMinimums } from "src/services/firmwareFeatures";
 import { infoDataStore } from "src/stores/infoDataStore";
 import MyCard from "src/components/myCard.vue";
 import DataTable from "src/components/dataTable.vue";
@@ -451,16 +449,6 @@ export default {
         "gate",
       ),
     );
-    // Explain the absence once the controller config has actually loaded;
-    // before that the key is simply unknown and the field stays quiet.
-    const spreadSpectrumGateUnsupported = computed(
-      () =>
-        configData.status === storeStatus.READY &&
-        !spreadSpectrumGateSupported.value,
-    );
-    const spreadSpectrumGateMinimum =
-      firmwareFeatureMinimums.spreadSpectrumGate;
-
     // Flag to track when active pin config content has been modified
     const activePinConfigModified = ref(false);
 

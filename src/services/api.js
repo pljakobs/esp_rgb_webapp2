@@ -665,7 +665,7 @@ export class ApiService {
           // Otherwise prompt for (new) credentials and retry once available.
           try {
             await authStore.promptLogin();
-          } catch (_) {
+          } catch {
             return {
               jsonData: null,
               error: { message: "unauthorized", status: 401 },
@@ -693,10 +693,12 @@ export class ApiService {
         let errorBody = null;
         try {
           errorBody = await response.json();
-        } catch (_) {
+        } catch {
           try {
             errorBody = await response.text();
-          } catch (_) {}
+          } catch {
+            // Body is not readable as text either; leave errorBody null.
+          }
         }
         console.error(
           `HTTP ${response.status} error on ${endpoint}:`,
@@ -757,10 +759,6 @@ export class ApiService {
     return this.fetchApi("data", controller);
   }
 
-  async getChannelData(controller = null) {
-    return this.fetchApi("channels", controller);
-  }
-
   async getColorData(controller = null) {
     const wsResponse = await this.fetchJsonRpc("color", {}, controller);
     if (!wsResponse.error && wsResponse.jsonData) {
@@ -788,7 +786,7 @@ export class ApiService {
     return this.getInfo(controller);
   }
 
-  async getAnimationData(controller = null) {
+  async getAnimationData(_controller = null) {
     // No direct animation endpoint, but there are individual commands
     return {
       jsonData: null,
@@ -797,7 +795,7 @@ export class ApiService {
     };
   }
 
-  async getToggles(controller = null) {
+  async getToggles(_controller = null) {
     // No toggles endpoint in webserver.cpp
     return {
       jsonData: null,
@@ -806,7 +804,7 @@ export class ApiService {
     };
   }
 
-  async getTransition(controller = null) {
+  async getTransition(_controller = null) {
     // No transition endpoint in webserver.cpp
     return {
       jsonData: null,
@@ -815,7 +813,7 @@ export class ApiService {
     };
   }
 
-  async getScheduler(controller = null) {
+  async getScheduler(_controller = null) {
     // No scheduler endpoint in webserver.cpp
     return {
       jsonData: null,
@@ -834,7 +832,7 @@ export class ApiService {
     return this.fetchApi("config", controller);
   }
 
-  async getNtpData(controller = null) {
+  async getNtpData(_controller = null) {
     // No NTP endpoint, this would be part of config
     return {
       jsonData: null,
@@ -843,7 +841,7 @@ export class ApiService {
     };
   }
 
-  async getChannelData(controller = null) {
+  async getChannelData(_controller = null) {
     // No channels endpoint, this would be part of config
     return {
       jsonData: null,
@@ -985,7 +983,7 @@ export class ApiService {
     });
   }
 
-  async postChannelData(data, controller = null) {
+  async postChannelData(data, _controller = null) {
     // No channels endpoint, return error
     return {
       jsonData: null,
@@ -998,7 +996,7 @@ export class ApiService {
     return this.setColor(data, controller);
   }
 
-  async postNetworkData(data, controller = null) {
+  async postNetworkData(data, _controller = null) {
     // No POST to networks, might be part of config or connect
     return {
       jsonData: null,

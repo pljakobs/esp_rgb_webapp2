@@ -327,28 +327,11 @@ export default {
       return `${String(days)}d, ${time}`;
     }
 
-    // ── data polling ─────────────────────────────────────────────────────────
-    async function refreshInfo() {
-      try {
-        await infoData.fetchData();
-      } catch (error) {
-        console.error("error refreshing system information:", error);
-      }
-    }
-
     function stopRefreshLoop() {
       if (refreshInterval) {
         clearInterval(refreshInterval);
         refreshInterval = null;
       }
-    }
-
-    function startRefreshLoop() {
-      stopRefreshLoop();
-      refreshInfo();
-      refreshInterval = setInterval(() => {
-        refreshInfo();
-      }, 60000);
     }
 
     watch(

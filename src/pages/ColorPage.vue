@@ -32,7 +32,6 @@
 
 <script>
 import { ref } from "vue";
-import { useI18n } from "vue-i18n";
 import ColorPicker from "src/components/cards/ColorPickerCard.vue";
 
 export default {
@@ -40,7 +39,6 @@ export default {
     ColorPicker,
   },
   setup() {
-    const { t } = useI18n();
     const showDialog = ref(false);
     const presetName = ref("");
     const presetColorModel = ref("");

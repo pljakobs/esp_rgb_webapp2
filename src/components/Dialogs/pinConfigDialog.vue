@@ -140,7 +140,7 @@ export default {
 
   emits: [...useDialogPluginComponent.emits],
 
-  setup(props, { emit }) {
+  setup(props) {
     const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
       useDialogPluginComponent();
 

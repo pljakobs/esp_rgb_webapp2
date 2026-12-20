@@ -16,5 +16,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./vitest.setup.js'],
+    // Nested git worktrees contain stale copies of the source tree; their
+    // tests must not run as part of the main tree's suite.
+    exclude: ['**/node_modules/**', '**/dist/**', '.worktrees/**'],
   },
 });

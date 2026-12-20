@@ -11,6 +11,8 @@ export default [
       ".quasar/",
       "node_modules/",
       "quasar.config.*.temporary.compiled*",
+      // Nested git worktrees are separate checkouts, not part of this tree.
+      ".worktrees/",
       // TypeScript sources need @typescript-eslint parsing; not set up yet.
       "**/*.ts",
     ],
@@ -31,16 +33,21 @@ export default [
     rules: {
       "no-console": process.env.NODE_ENV === "production" ? "warn" : "off",
       "no-debugger": process.env.NODE_ENV === "production" ? "warn" : "off",
-      // Pre-existing violations downgraded to warnings; burn down over time
-      // (tracked in a follow-up issue). New rule categories still fail CI.
-      "no-unused-vars": "warn",
-      "no-undef": "warn",
-      "no-useless-escape": "warn",
-      "no-empty": "warn",
-      "no-dupe-class-members": "warn",
+      // Burn-down complete (#331): these rules fail on violations again.
+      "no-unused-vars": ["error", {
+        argsIgnorePattern: "^_",
+        varsIgnorePattern: "^_",
+        caughtErrorsIgnorePattern: "^_",
+      }],
+      "no-undef": "error",
+      "no-useless-escape": "error",
+      "no-empty": "error",
+      "no-dupe-class-members": "error",
+      "vue/no-dupe-keys": "error",
+      "vue/return-in-computed-property": "error",
+      // Deferred: deep prop mutation in TransitionPanel/sceneDialog is folded
+      // into the dialog restructure (#357); keep as warning until then.
       "vue/no-mutating-props": "warn",
-      "vue/no-dupe-keys": "warn",
-      "vue/return-in-computed-property": "warn",
     },
   },
   {

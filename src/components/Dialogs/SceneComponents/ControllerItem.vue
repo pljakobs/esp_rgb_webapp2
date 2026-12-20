@@ -128,7 +128,7 @@
 </template>
 
 <script>
-import { ref, computed } from "vue";
+import { computed } from "vue";
 import { Dialog } from "quasar";
 import { useAppDataStore } from "src/stores/appDataStore";
 import colorPickerDialog from "src/components/Dialogs/colorPickerDialog.vue";

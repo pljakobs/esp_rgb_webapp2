@@ -6,7 +6,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 describe("ControllerItem.vue", () => {
   let wrapper;
-  let appData;
   const controller = { id: "ctrl1", hostname: "Test Controller" };
   const colorTypeOptions = [
     { label: "HSV Color", value: "hsv" },
@@ -37,7 +36,7 @@ describe("ControllerItem.vue", () => {
         queueOptions,
       },
     });
-    appData = useAppDataStore();
+    useAppDataStore();
   });
 
   it("adds a scene setting and emits add-setting", async () => {

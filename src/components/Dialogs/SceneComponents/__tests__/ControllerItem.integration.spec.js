@@ -1,4 +1,4 @@
-import { mount, flushPromises } from "@vue/test-utils";
+import { mount } from "@vue/test-utils";
 import ControllerItem from "../ControllerItem.vue";
 import { createTestingPinia } from "@pinia/testing";
 import { useAppDataStore } from "src/stores/appDataStore";

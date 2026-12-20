@@ -101,7 +101,7 @@ export default {
   },
   emits: [...useDialogPluginComponent.emits],
   setup(props) {
-    const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
+    const { dialogRef, onDialogHide, onDialogCancel } =
       useDialogPluginComponent();
 
     const appData = useAppDataStore();

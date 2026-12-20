@@ -190,8 +190,6 @@ export default {
       dialogRef,
       onDialogHide,
       displayStep,
-      // pass the ref through so template auto-unwraps it
-      otaProgress: props.otaProgress,
     };
   },
 };

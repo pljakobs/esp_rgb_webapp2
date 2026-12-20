@@ -29,7 +29,7 @@ vi.mock("../../stores/authStore.js", () => ({
 
 const { useControllersStore } =
   await import("../../stores/controllersStore.js");
-const { requestTimeout, retryDelay } =
+const { retryDelay } =
   await import("../../stores/storeConstants.js");
 
 describe("ApiService", () => {

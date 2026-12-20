@@ -57,7 +57,7 @@ describe.skip("API Integration Tests", () => {
   let testPresetId;
   let testSceneId;
   let testGroupId;
-  let originalData;
+  let _originalData;
 
   beforeAll(async () => {
     // Check if controller is reachable
@@ -67,7 +67,7 @@ describe.skip("API Integration Tests", () => {
 
     // Backup original data
     const dataResponse = await apiRequest("/data");
-    originalData = dataResponse.data;
+    _originalData = dataResponse.data;
   }, TEST_TIMEOUT);
 
   describe("System Information Endpoints", () => {
@@ -541,12 +541,12 @@ describe.skip("API Integration Tests", () => {
   });
 
   describe("POST /config - Update Configuration", () => {
-    let originalDeviceName;
+    let _originalDeviceName;
 
     it("should update device name", async () => {
       // Get original
       const getResponse = await apiRequest("/config");
-      originalDeviceName = getResponse.data.general.device_name;
+      _originalDeviceName = getResponse.data.general.device_name;
 
       const newName = `Test Device ${Date.now()}`;
 
