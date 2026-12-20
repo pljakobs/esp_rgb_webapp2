@@ -174,6 +174,7 @@ import { useAppDataStore } from "src/stores/appDataStore";
 import RawBadge from "src/components/RawBadge.vue";
 import { applyScene, getControllerInfo } from "src/services/tools.js";
 import { useControllersStore } from "src/stores/controllersStore";
+import { apiService } from "src/services/api";
 
 const { hsvToRgb } = colors;
 
@@ -433,18 +434,15 @@ export default {
     };
 
     const sendPowerCommand = async (command) => {
-      const ip = controllers.currentController?.ip_address;
-      if (!ip) {
+      const controller = controllers.currentController;
+      if (!controller?.ip_address) {
         return;
       }
 
       try {
-        await fetch(`http://${ip}/${command}`, {
+        await apiService.fetchApi(command, controller, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: "{}",
+          body: {},
         });
       } catch {
         // Ignore command errors here to keep favorite interaction lightweight.

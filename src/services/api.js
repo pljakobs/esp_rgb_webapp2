@@ -975,38 +975,8 @@ export class ApiService {
     });
   }
 
-  async postChannelData(data, _controller = null) {
-    // No channels endpoint, return error
-    return {
-      jsonData: null,
-      error: { message: "No channels endpoint available" },
-      status: null,
-    };
-  }
-
   async postColorData(data, controller = null) {
     return this.setColor(data, controller);
-  }
-
-  async postNetworkData(data, _controller = null) {
-    // No POST to networks, might be part of config or connect
-    return {
-      jsonData: null,
-      error: { message: "Use connect endpoint for network operations" },
-      status: null,
-    };
-  }
-
-  async postWifiData(data, controller = null) {
-    // Use connect endpoint for WiFi operations
-    return this.fetchApi("connect", controller, {
-      method: "POST",
-      body: data,
-    });
-  }
-
-  async postSystemData(data, controller = null) {
-    return this.systemCommand(data, controller);
   }
 
   async postConfig(data, controller = null) {
@@ -1030,6 +1000,21 @@ export class ApiService {
   }
 
   // Legacy method support
+  async getHosts(showAll = false) {
+    return this.fetchApi(`hosts?all=${showAll}`);
+  }
+
+  async getColorFromController(ipAddress, options = {}) {
+    const controller = { ip_address: ipAddress };
+    return this.fetchApi("color", controller, options);
+  }
+
+  /**
+   * Read /data from a specific controller by IP address.
+   * Routes through fetchApi so the request benefits from Basic-auth handling,
+   * 429 retry and per-controller request queueing.
+   * @returns {Promise<Object>} { jsonData, error, status } - never throws for HTTP errors
+   */
   async getDataFromController(ipAddress, options = {}) {
     const controller = { ip_address: ipAddress };
     const { timeout, ...requestOptions } = options;
@@ -1042,10 +1027,12 @@ export class ApiService {
     );
   }
 
-  async getHosts(showAll = false) {
-    return this.fetchApi(`hosts?all=${showAll}`);
-  }
-
+  /**
+   * Write a sparse-patch payload to /data on a specific controller by IP.
+   * @param {Object} options.atomic - set true to send the payload as a single
+   *   request instead of splitting it into MTU-sized chunks
+   * @returns {Promise<Object>} { jsonData, error, status } - never throws for HTTP errors
+   */
   async updateDataOnController(ipAddress, data, options = {}) {
     const controller = { ip_address: ipAddress };
     const { timeout, ...requestOptions } = options;
@@ -1060,11 +1047,6 @@ export class ApiService {
       0,
       timeout || requestTimeout,
     );
-  }
-
-  async getColorFromController(ipAddress, options = {}) {
-    const controller = { ip_address: ipAddress };
-    return this.fetchApi("color", controller, options);
   }
 }
 
@@ -1090,11 +1072,7 @@ export const {
   getInfo,
   getData,
   postAppData,
-  postChannelData,
   postColorData,
-  postNetworkData,
-  postWifiData,
-  postSystemData,
   postConfig,
   setColor,
   stopAction,

@@ -1,5 +1,6 @@
 import { useControllersStore } from "src/stores/controllersStore";
-import { makeID, createAbortTimeout } from "src/services/tools";
+import { makeID } from "src/services/tools";
+import { apiService } from "src/services/api";
 
 /**
  * Generic function to save any item type (preset, group, scene)
@@ -55,16 +56,14 @@ export async function saveItem(
       }
 
       // Get existing data from controller
-      const readAbort = createAbortTimeout(5000);
-      const existingDataResponse = await fetch(
-        `http://${controller.ip_address}/data`,
-        { signal: readAbort.signal },
-      );
-      readAbort.clear();
+      const { jsonData: existingData, error: readError } =
+        await apiService.getDataFromController(controller.ip_address, {
+          timeout: 5000,
+        });
 
-      if (!existingDataResponse.ok) {
+      if (readError || !existingData) {
         console.warn(
-          `Cannot fetch existing data from ${controller.ip_address} (HTTP ${existingDataResponse.status}), skipping...`,
+          `Cannot fetch existing data from ${controller.ip_address}, skipping...`,
         );
         completed++;
         if (progressCallback)
@@ -72,7 +71,6 @@ export async function saveItem(
         continue;
       }
 
-      const existingData = await existingDataResponse.json();
       const existingItem = existingData[pluralType]?.find(
         (i) => i.id === item.id,
       );
@@ -88,19 +86,16 @@ export async function saveItem(
 
       // Only send if it's new or newer
       if (!existingItem || existingItem.ts < item.ts) {
-        const writeAbort = createAbortTimeout(5000);
-        const response = await fetch(`http://${controller.ip_address}/data`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(payload),
-          signal: writeAbort.signal,
-        });
-        writeAbort.clear();
+        const { error: writeError } = await apiService.updateDataOnController(
+          controller.ip_address,
+          payload,
+          { timeout: 5000, atomic: true },
+        );
 
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
+        if (writeError) {
+          throw new Error(
+            `Write failed: ${writeError.message || writeError.status || "unknown error"}`,
+          );
         }
       }
 
@@ -182,20 +177,6 @@ export async function savePreset(store, preset, progressCallback) {
       return item;
     },
   });
-}
-
-/**
- * Save a scene to controllers and store
- */
-export async function saveScene(store, scene, progressCallback) {
-  return saveItem(store, "scene", scene, progressCallback);
-}
-
-/**
- * Save a group to controllers and store
- */
-export async function saveGroup(store, group, progressCallback) {
-  return saveItem(store, "group", group, progressCallback);
 }
 
 /**

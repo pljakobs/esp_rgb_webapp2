@@ -39,15 +39,8 @@ vi.mock("../../services/api.js", () => ({
     getData: vi.fn(),
     getAppData: vi.fn(),
     fetchApi: vi.fn(),
-  },
-}));
-
-vi.mock("../../services/api.js", () => ({
-  apiService: {
-    getData: vi.fn(),
-    getAppData: vi.fn(),
-    fetchApi: vi.fn(),
     getDataFromController: vi.fn(),
+    updateDataOnController: vi.fn(),
   },
 }));
 
@@ -117,6 +110,18 @@ describe("AppDataStore", () => {
 
     // Reset all mocks
     vi.clearAllMocks();
+
+    // Default: ApiService writes succeed
+    apiService.updateDataOnController.mockResolvedValue({
+      jsonData: { status: "ok" },
+      error: null,
+      status: 200,
+    });
+    apiService.getDataFromController.mockResolvedValue({
+      jsonData: { presets: [], scenes: [], groups: [], controllers: [] },
+      error: null,
+      status: 200,
+    });
   });
 
   afterEach(() => {
@@ -289,21 +294,14 @@ describe("AppDataStore", () => {
     it("should delete preset from all controllers", async () => {
       const preset = { id: "preset1", name: "Preset 1" };
 
-      // Mock the GET request to check existing data, then POST to delete
-      mockFetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({ presets: [preset] }),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({ status: "ok" }),
-        });
-
       await store.deletePreset(preset);
 
-      // Should have made fetch calls (GET + POST)
-      expect(mockFetch).toHaveBeenCalled();
+      // Presets are controller-local: one delete POST to the current controller
+      expect(apiService.updateDataOnController).toHaveBeenCalledWith(
+        "192.168.1.100",
+        { "presets[id=preset1]": [] },
+        expect.objectContaining({ timeout: 5000, atomic: true }),
+      );
     });
 
     it("should remove preset from local store", async () => {
@@ -414,21 +412,19 @@ describe("AppDataStore", () => {
     it("should delete scene from all controllers", async () => {
       const scene = { id: "scene1", name: "Scene 1", items: [] };
 
-      // Mock GET for existing data check, then POST for delete
-      mockFetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({ scenes: [scene] }),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({ status: "ok" }),
-        });
-
       await store.deleteScene(scene);
 
-      // Should have made fetch calls
-      expect(mockFetch).toHaveBeenCalled();
+      // One delete POST per controller with an IP address
+      expect(apiService.updateDataOnController).toHaveBeenCalledWith(
+        "192.168.1.100",
+        { "scenes[id=scene1]": [] },
+        expect.objectContaining({ timeout: 8000, atomic: true }),
+      );
+      expect(apiService.updateDataOnController).toHaveBeenCalledWith(
+        "192.168.1.101",
+        { "scenes[id=scene1]": [] },
+        expect.objectContaining({ timeout: 8000, atomic: true }),
+      );
     });
 
     it("should remove scene from local store", async () => {

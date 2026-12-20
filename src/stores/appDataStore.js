@@ -3,7 +3,6 @@ import { useControllersStore } from "src/stores/controllersStore";
 import { storeStatus } from "src/stores/storeConstants";
 import {
   broadcastToControllers,
-  createAbortTimeout,
   getModifyPost,
 } from "src/services/tools";
 import { apiService } from "src/services/api.js";
@@ -212,24 +211,14 @@ export const useAppDataStore = defineStore("appData", {
 
           try {
             // Wrap each controller request in its own try/catch
-            const abort = createAbortTimeout(5000, () => {
-              console.warn(
-                `Timeout deleting preset from ${controller.ip_address} (5s)`,
-              );
-            });
-            const response = await fetch(
-              `http://${controller.ip_address}/data`,
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload),
-                signal: abort.signal,
-              },
+            const { error } = await apiService.updateDataOnController(
+              controller.ip_address,
+              payload,
+              { timeout: 5000, atomic: true },
             );
-            abort.clear();
 
-            if (!response.ok) {
-              const errorText = await response.text();
+            if (error) {
+              const errorText = JSON.stringify(error);
               // If it's a BadSelector error, just log and continue
               if (errorText.includes("BadSelector")) {
                 console.log(
@@ -377,42 +366,29 @@ export const useAppDataStore = defineStore("appData", {
               controller.hostname || controller.name || controller.ip_address;
             console.log(`📡 Processing controller ${controllerName}`);
 
-            const abort = createAbortTimeout(8000, () => {
-              console.log(
-                `⏰ Timeout reached for controller ${controllerName}`,
-              );
-            });
+            const { error } = await apiService.updateDataOnController(
+              controller.ip_address,
+              payload,
+              {
+                timeout: 8000,
+                atomic: true,
+                headers: { Accept: "application/json" },
+              },
+            );
 
-            try {
-              const response = await fetch(
-                `http://${controller.ip_address}/data`,
-                {
-                  method: "POST",
-                  headers: {
-                    "Content-Type": "application/json",
-                    Accept: "application/json",
-                  },
-                  body: JSON.stringify(payload),
-                  signal: abort.signal,
-                },
-              );
-
-              if (!response.ok) {
-                const errorText = await response.text();
-                if (errorText.includes("BadSelector")) {
-                  console.log(
-                    `⚠️ Group not found on ${controllerName}, already deleted`,
-                  );
-                } else {
-                  console.warn(`⚠️ Error from ${controllerName}: ${errorText}`);
-                }
-              } else {
+            if (error) {
+              const errorText = JSON.stringify(error);
+              if (errorText.includes("BadSelector")) {
                 console.log(
-                  `✅ Successfully deleted group from ${controllerName}`,
+                  `⚠️ Group not found on ${controllerName}, already deleted`,
                 );
+              } else {
+                console.warn(`⚠️ Error from ${controllerName}: ${errorText}`);
               }
-            } finally {
-              abort.clear();
+            } else {
+              console.log(
+                `✅ Successfully deleted group from ${controllerName}`,
+              );
             }
           },
           progressCallback,
@@ -609,40 +585,29 @@ export const useAppDataStore = defineStore("appData", {
             const controllerName =
               controller.hostname || controller.name || controller.ip_address;
 
-            const abort = createAbortTimeout(8000, () => {
-              console.log(`Timeout reached for controller ${controllerName}`);
-            });
+            const { error } = await apiService.updateDataOnController(
+              controller.ip_address,
+              payload,
+              {
+                timeout: 8000,
+                atomic: true,
+                headers: { Accept: "application/json" },
+              },
+            );
 
-            try {
-              const response = await fetch(
-                `http://${controller.ip_address}/data`,
-                {
-                  method: "POST",
-                  headers: {
-                    "Content-Type": "application/json",
-                    Accept: "application/json",
-                  },
-                  body: JSON.stringify(payload),
-                  signal: abort.signal,
-                },
-              );
-
-              if (!response.ok) {
-                const errorText = await response.text();
-                if (errorText.includes("BadSelector")) {
-                  console.log(
-                    `Scene not found on ${controllerName}, already deleted`,
-                  );
-                } else {
-                  console.warn(`Error from ${controllerName}: ${errorText}`);
-                }
-              } else {
+            if (error) {
+              const errorText = JSON.stringify(error);
+              if (errorText.includes("BadSelector")) {
                 console.log(
-                  `✅ Successfully deleted scene from ${controllerName}`,
+                  `Scene not found on ${controllerName}, already deleted`,
                 );
+              } else {
+                console.warn(`Error from ${controllerName}: ${errorText}`);
               }
-            } finally {
-              abort.clear();
+            } else {
+              console.log(
+                `✅ Successfully deleted scene from ${controllerName}`,
+              );
             }
           },
           progressCallback,
@@ -739,30 +704,15 @@ export const useAppDataStore = defineStore("appData", {
           // Check if the controller already has this metadata
           let existingMetadata = null;
           try {
-            const readAbort = createAbortTimeout(5000, () => {
-              console.warn(
-                `Timeout reading metadata from ${controller.name || controller.hostname} (5s)`,
-              );
-            });
-            const response = await fetch(
-              `http://${controller.ip_address}/data`,
-              {
-                method: "GET",
-                headers: {
-                  "Content-Type": "application/json",
-                },
-                signal: readAbort.signal,
-              },
-            );
-            readAbort.clear();
+            const { jsonData: data, error: readError } =
+              await apiService.getDataFromController(controller.ip_address, {
+                timeout: 5000,
+              });
 
-            if (response.ok) {
-              const data = await response.json();
-              if (data.controllers && Array.isArray(data.controllers)) {
-                existingMetadata = data.controllers.find(
-                  (c) => c.id === controllerId,
-                );
-              }
+            if (!readError && data?.controllers && Array.isArray(data.controllers)) {
+              existingMetadata = data.controllers.find(
+                (c) => c.id === controllerId,
+              );
             }
           } catch (fetchError) {
             console.warn(
@@ -799,27 +749,16 @@ export const useAppDataStore = defineStore("appData", {
             );
 
             try {
-              const writeAbort = createAbortTimeout(5000, () => {
-                console.warn(
-                  `Timeout saving metadata to ${controller.name || controller.hostname} (5s)`,
+              const { error: writeError } =
+                await apiService.updateDataOnController(
+                  controller.ip_address,
+                  payload,
+                  { timeout: 5000, atomic: true },
                 );
-              });
-              const response = await fetch(
-                `http://${controller.ip_address}/data`,
-                {
-                  method: "POST",
-                  headers: {
-                    "Content-Type": "application/json",
-                  },
-                  body: JSON.stringify(payload),
-                  signal: writeAbort.signal,
-                },
-              );
-              writeAbort.clear();
 
-              if (!response.ok) {
+              if (writeError) {
                 console.error(
-                  `Failed to save metadata to ${controller.name || controller.hostname}: ${response.status} ${response.statusText}`,
+                  `Failed to save metadata to ${controller.name || controller.hostname}: ${writeError.message || writeError.status}`,
                 );
               } else {
                 console.log(
