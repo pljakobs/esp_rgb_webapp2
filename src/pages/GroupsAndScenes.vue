@@ -1,6 +1,18 @@
 <template>
   <div class="interaction-page">
     <scenesCard :collapsed="false" />
+    <div class="row justify-center q-mt-md">
+      <q-btn
+        flat
+        dense
+        @click="$router.push('/GroupsScenesRedesign')"
+      >
+        <template v-slot:default>
+          <svgIcon name="article" size="18px" />
+          <span class="q-ml-sm">Try the redesign prototype</span>
+        </template>
+      </q-btn>
+    </div>
   </div>
 </template>
 

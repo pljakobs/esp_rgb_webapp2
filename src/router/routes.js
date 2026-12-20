@@ -41,6 +41,13 @@ const routes = [
           () => import("pages/GroupsAndScenes.vue"),
         ),
       },
+      {
+        // Redesign prototype for #361 — mock data only, not wired to stores
+        path: "/GroupsScenesRedesign",
+        component: loadAsyncComponent(
+          () => import("pages/GroupsScenesRedesignPage.vue"),
+        ),
+      },
     ],
   },
   // Always leave this as last one
