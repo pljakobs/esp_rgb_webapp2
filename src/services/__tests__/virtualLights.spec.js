@@ -12,11 +12,16 @@ describe("Virtual-light firmware profile", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
-  it("uses only the supported 5.1 firmware line", () => {
-    expect(supportsVirtualLights("V5.1.0-6-develop")).toBe(true);
-    expect(supportsVirtualLights("V5.1-418-develop")).toBe(true);
-    for (const version of ["V5.0-417-develop", "V5.10.0", "V6.0.0", null]) {
-      expect(supportsVirtualLights(version)).toBe(false);
+  it("trusts the controller capability flag over the version string", () => {
+    expect(supportsVirtualLights({ rgbww: { preset_light_favorites: true } }, "V5.0-417-develop")).toBe(true);
+    expect(supportsVirtualLights({ rgbww: { preset_light_favorites: false } }, "V5.2.0-1-experimental")).toBe(false);
+  });
+  it("falls back to the version regex only when the flag is absent", () => {
+    expect(supportsVirtualLights({}, "V5.1.0-6-develop")).toBe(true);
+    expect(supportsVirtualLights({}, "V5.2.0-1-experimental")).toBe(true);
+    expect(supportsVirtualLights(null, "V5.0-417-develop")).toBe(false);
+    for (const version of ["V5.10.0", "V6.0.0", null]) {
+      expect(supportsVirtualLights(null, version)).toBe(false);
     }
   });
   it("matches the schema's channel order and control profiles", () => {

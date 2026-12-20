@@ -182,7 +182,7 @@ describe("Profile-specific color controls", () => {
     const wrapper = mount(ColorPickerDialog, {
       global,
       props: {
-        type: "RAW", controller: { ip_address: "device" }, firmwareVersion: "V5.1.0",
+        type: "RAW", controller: { ip_address: "device" }, info: { rgbww: { preset_light_favorites: true } },
         lights: [{ id: "rgb", index: 1, type: "RGB" }, { id: "pink", index: 0, type: "SINGLE" }],
         initialLightId: "rgb",
       },
@@ -205,7 +205,7 @@ describe("Profile-specific color controls", () => {
     const wrapper = mount(ColorPickerDialog, {
       global,
       props: {
-        type: "HSV", controller: { ip_address: "device" }, firmwareVersion: "V5.1.0",
+        type: "HSV", controller: { ip_address: "device" }, info: { rgbww: { preset_light_favorites: true } },
         lights: [{ id: "tw", index: 2, type: "WWCW" }], initialLightId: "tw",
       },
     });

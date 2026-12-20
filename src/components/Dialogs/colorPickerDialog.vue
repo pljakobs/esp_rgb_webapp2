@@ -70,7 +70,7 @@ export default {
   },
   props: {
     controller: { type: Object, default: null },
-    firmwareVersion: { type: String, default: "" },
+    info: { type: Object, default: null },
     lights: { type: Array, default: () => [] },
     initialLightId: { type: String, default: null },
     modelValue: {
@@ -98,7 +98,7 @@ export default {
     const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
       useDialogPluginComponent();
     const appData = useAppDataStore();
-    const advanced = computed(() => !!props.controller && supportsVirtualLights(props.firmwareVersion));
+    const advanced = computed(() => !!props.controller && supportsVirtualLights(props.info));
     const selectedLightId = ref(props.initialLightId);
     const selectedLight = computed(() => props.lights.find((light) => light.id === selectedLightId.value));
     const lightOptions = computed(() => props.lights.map((light) => ({ label: light.name || light.id, value: light.id })));

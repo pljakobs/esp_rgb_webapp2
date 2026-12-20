@@ -19,6 +19,7 @@ export const useVirtualLightsStore = defineStore("virtualLights", {
   state: () => ({
     controllerIp: null,
     firmwareVersion: null,
+    info: null,
     deviceSoc: null,
     configuration: null,
     catalog: null,
@@ -35,7 +36,7 @@ export const useVirtualLightsStore = defineStore("virtualLights", {
   }),
   getters: {
     enabled() {
-      return this.controllerIp === useControllersStore().currentController?.ip_address && supportsVirtualLights(this.firmwareVersion);
+      return this.controllerIp === useControllersStore().currentController?.ip_address && supportsVirtualLights(this.info, this.firmwareVersion);
     },
     lights: (state) => state.configuration?.lights ?? [],
     compatibleBoards: (state) => {
@@ -79,6 +80,7 @@ export const useVirtualLightsStore = defineStore("virtualLights", {
       ++this.colorToken;
       this.controllerIp = controller.ip_address;
       this.firmwareVersion = null;
+      this.info = null;
       this.deviceSoc = null;
       this.configuration = null;
       this.catalog = null;
@@ -94,9 +96,10 @@ export const useVirtualLightsStore = defineStore("virtualLights", {
         if (!controller.ip_address) return;
         const info = unwrap(await apiService.getInfo(controller));
         if (!current()) return;
+        this.info = info;
         this.firmwareVersion = info?.app?.git_version ?? info?.git_version;
         this.deviceSoc = info?.device?.soc ?? info?.soc ?? null;
-        if (!supportsVirtualLights(this.firmwareVersion)) return;
+        if (!supportsVirtualLights(info, this.firmwareVersion)) return;
         const config = unwrap(await apiService.getConfig(controller));
         if (!current()) return;
         if (!Array.isArray(config?.hardware?.configuration?.lights)) throw new Error("Virtual-light configuration is unavailable.");

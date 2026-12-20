@@ -235,6 +235,20 @@ describe("Controller-scoped virtual lights", () => {
     expect(mocks.api.getConfig).not.toHaveBeenCalled();
     expect(mocks.api.fetchApi).not.toHaveBeenCalled();
   });
+  it("enables virtual lights on 5.2 via the capability flag, not the version string", async () => {
+    mocks.api.getInfo.mockResolvedValue(response({ device: { soc: "esp32" }, app: { git_version: "V5.2.0-1-experimental" }, rgbww: { preset_light_favorites: true } }));
+    const store = useVirtualLightsStore();
+    await store.load();
+    expect(store.enabled).toBe(true);
+    expect(mocks.api.getConfig).toHaveBeenCalled();
+  });
+  it("stays legacy when the capability flag is false even on a 5.2 version string", async () => {
+    mocks.api.getInfo.mockResolvedValue(response({ app: { git_version: "V5.2.0-1-experimental" }, rgbww: { preset_light_favorites: false } }));
+    const store = useVirtualLightsStore();
+    await store.load();
+    expect(store.enabled).toBe(false);
+    expect(mocks.api.getConfig).not.toHaveBeenCalled();
+  });
   it("routes reads and writes by persistent index and explicit controller", async () => {
     const store = useVirtualLightsStore();
     await store.load();

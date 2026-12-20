@@ -11,8 +11,23 @@ export const LIGHT_CHANNELS = Object.freeze({
   SINGLE: ["output"],
 });
 
-export function supportsVirtualLights(version) {
-  return /^V?5\.1(?:[.-]|$)/i.test(version ?? "");
+/**
+ * Virtual-light capability probe.
+ *
+ * The controller advertises the capability via `/info.rgbww.preset_light_favorites`
+ * (present on every firmware line with virtual lights, 5.1 and 5.2; absent on
+ * 5.0). The firmware version string is only a fallback for payloads without
+ * the flag, so custom or newer builds are never locked out by a version regex.
+ *
+ * @param {object|null} info `/info` jsonData (or null when unavailable)
+ * @param {string} [version] firmware version from the same payload, used only
+ *   when the capability flag is absent
+ * @returns {boolean}
+ */
+export function supportsVirtualLights(info, version) {
+  const flag = info?.rgbww?.preset_light_favorites;
+  if (typeof flag === "boolean") return flag;
+  return /^V?5\.[1-9](?:[.-]|$)/i.test(version ?? "");
 }
 
 export function lightProfile(light) {
