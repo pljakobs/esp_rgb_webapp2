@@ -59,7 +59,7 @@
             </q-item-section>
 
             <q-item-section side>
-              <q-icon name="chevron_right" />
+              <svgIcon name="arrow_forward" />
             </q-item-section>
           </q-item>
         </q-list>
