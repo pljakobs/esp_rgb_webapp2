@@ -7,7 +7,7 @@
     <q-list bordered separator class="rounded-borders" style="max-width: 560px">
       <q-item v-for="c in controllers" :key="c.id">
         <q-item-section avatar>
-          <q-icon name="memory" size="28px" color="grey" />
+          <svgIcon name="memory_outlined" size="28px" color="grey" />
         </q-item-section>
         <q-item-section>
           <q-item-label>{{ c.name }}</q-item-label>
@@ -23,7 +23,12 @@
       </q-item>
     </q-list>
     <div class="row q-gutter-sm q-mt-md">
-      <q-btn color="primary" icon="sync" label="Run Sync" />
+      <q-btn color="primary" label="Run Sync">
+        <template v-slot:default>
+          <svgIcon name="refresh" size="18px" />
+          <span class="q-ml-sm">Run Sync</span>
+        </template>
+      </q-btn>
       <q-btn flat label="Review Synchronization" />
     </div>
   </div>

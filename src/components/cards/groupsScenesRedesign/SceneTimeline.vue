@@ -1,21 +1,37 @@
 <template>
   <div>
     <div class="row items-center q-gutter-sm q-mb-md">
-      <q-btn flat dense icon="arrow_back" label="Back" @click="$emit('back')" />
+      <q-btn flat dense label="Back" @click="$emit('back')">
+        <template v-slot:default>
+          <svgIcon name="arrow_drop_down" size="18px" class="rotate-90" />
+          <span class="q-ml-sm">Back</span>
+        </template>
+      </q-btn>
       <q-btn
         color="primary"
-        :icon="playing ? 'pause' : 'play_arrow'"
         :label="playing ? 'Pause' : 'Preview'"
         @click="togglePlay"
-      />
+      >
+        <template v-slot:default>
+          <svgIcon
+            :name="playing ? 'timer' : 'play_arrow'"
+            size="18px"
+          />
+          <span class="q-ml-sm">{{ playing ? "Pause" : "Preview" }}</span>
+        </template>
+      </q-btn>
       <q-btn
         flat
         dense
-        icon="stop"
         label="Stop"
         :disable="!playing"
         @click="stopPlay"
-      />
+      >
+        <template v-slot:default>
+          <svgIcon name="close" size="18px" />
+          <span class="q-ml-sm">Stop</span>
+        </template>
+      </q-btn>
       <div class="text-caption text-grey">
         t = {{ playhead.toFixed(1) }}s / {{ duration }}s
       </div>

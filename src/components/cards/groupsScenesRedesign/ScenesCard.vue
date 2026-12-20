@@ -7,9 +7,24 @@
     />
     <template v-else>
       <div class="row items-center q-gutter-sm q-mb-md">
-        <q-btn color="primary" icon="photo_camera" label="Capture Scene" />
-        <q-btn icon="add" label="New Scene" />
-        <q-btn flat icon="sync" label="Run Sync" class="q-ml-auto" />
+        <q-btn color="primary" label="Capture Scene">
+          <template v-slot:default>
+            <svgIcon name="photo" size="18px" />
+            <span class="q-ml-sm">Capture Scene</span>
+          </template>
+        </q-btn>
+        <q-btn label="New Scene">
+          <template v-slot:default>
+            <svgIcon name="add" size="18px" />
+            <span class="q-ml-sm">New Scene</span>
+          </template>
+        </q-btn>
+        <q-btn flat label="Run Sync" class="q-ml-auto">
+          <template v-slot:default>
+            <svgIcon name="refresh" size="18px" />
+            <span class="q-ml-sm">Run Sync</span>
+          </template>
+        </q-btn>
       </div>
       <div class="text-caption text-grey q-mb-md">
         Apply sends the scene's settings to its group's lights without
@@ -21,10 +36,10 @@
             <q-card-section>
               <div class="row items-center">
                 <div class="text-subtitle1">{{ s.name }}</div>
-                <q-icon
+                <svgIcon
                   v-if="s.favorite"
-                  name="star"
-                  color="warning"
+                  name="star_outlined"
+                  :isSelected="s.favorite"
                   size="20px"
                   class="q-ml-xs"
                 />

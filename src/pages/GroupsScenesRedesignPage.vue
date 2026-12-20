@@ -5,17 +5,36 @@
       <q-btn
         flat
         dense
-        icon="science"
         label="old UI"
         class="q-ml-auto"
         @click="$router.push('/GroupsAndScenes')"
-      />
+      >
+        <template v-slot:default>
+          <svgIcon name="article" size="18px" />
+          <span class="q-ml-sm">old UI</span>
+        </template>
+      </q-btn>
     </div>
 
     <q-tabs v-model="card" dense class="text-primary q-mb-md">
-      <q-tab name="groups" icon="folder" label="Groups" />
-      <q-tab name="scenes" icon="movie" label="Scenes" />
-      <q-tab name="controllers" icon="router" label="Controllers" />
+      <q-tab name="groups" no-caps>
+        <div class="tab-label-content">
+          <svgIcon name="light_group" size="18px" />
+          <span>Groups</span>
+        </div>
+      </q-tab>
+      <q-tab name="scenes" no-caps>
+        <div class="tab-label-content">
+          <svgIcon name="scene" size="18px" />
+          <span>Scenes</span>
+        </div>
+      </q-tab>
+      <q-tab name="controllers" no-caps>
+        <div class="tab-label-content">
+          <svgIcon name="hub_outlined" size="18px" />
+          <span>Controllers</span>
+        </div>
+      </q-tab>
     </q-tabs>
 
     <q-separator class="q-mb-md" />
@@ -49,5 +68,11 @@ export default {
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
+}
+
+.tab-label-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 </style>

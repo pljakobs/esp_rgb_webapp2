@@ -5,10 +5,14 @@
       <q-btn
         color="primary"
         label="New Group"
-        icon="add"
         dense
         class="q-ml-auto"
-      />
+      >
+        <template v-slot:default>
+          <svgIcon name="add" size="18px" />
+          <span class="q-ml-sm">New Group</span>
+        </template>
+      </q-btn>
     </div>
     <div class="row q-col-gutter-md">
       <!-- Light inventory, grouped by controller -->
@@ -31,7 +35,7 @@
             :key="l.name"
             class="row items-center q-px-sm q-py-xs rounded-borders light-chip"
           >
-            <q-icon name="drag_indicator" size="18px" color="grey" />
+            <svgIcon name="drag_indicator" size="18px" color="grey" />
             <span
               class="swatch q-mx-sm"
               :style="{ background: l.color }"
@@ -63,7 +67,7 @@
               :key="name"
               class="row items-center q-px-sm q-py-xs rounded-borders light-chip"
             >
-              <q-icon name="drag_indicator" size="18px" color="grey" />
+              <svgIcon name="drag_indicator" size="18px" color="grey" />
               <span
                 class="swatch q-mx-sm"
                 :style="{ background: lightColor(name) }"
