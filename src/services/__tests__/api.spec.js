@@ -536,6 +536,81 @@ describe("ApiService", () => {
       );
     });
 
+    it("should read /data from a specific controller via getDataFromController", async () => {
+      mockFetch.mockResolvedValueOnce({
+        status: 200,
+        json: async () => ({ presets: [{ id: "p1" }] }),
+      });
+
+      const result = await apiService.getDataFromController("192.168.1.250", {
+        timeout: 5000,
+      });
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        "http://192.168.1.250/data",
+        expect.objectContaining({ method: "GET" }),
+      );
+      expect(result.jsonData).toEqual({ presets: [{ id: "p1" }] });
+      expect(result.error).toBeNull();
+    });
+
+    it("should write /data to a specific controller via updateDataOnController", async () => {
+      mockFetch.mockResolvedValueOnce({
+        status: 200,
+        json: async () => ({ status: "ok" }),
+      });
+
+      const payload = { "presets[id=p1]": [] };
+      const result = await apiService.updateDataOnController(
+        "192.168.1.250",
+        payload,
+        { timeout: 5000, atomic: true },
+      );
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        "http://192.168.1.250/data",
+        expect.objectContaining({ method: "POST" }),
+      );
+      const sentBody = JSON.parse(mockFetch.mock.calls[0][1].body);
+      expect(sentBody).toEqual(payload);
+      expect(result.error).toBeNull();
+    });
+
+    it("should send atomic writes as a single request without chunking", async () => {
+      mockFetch.mockResolvedValue({
+        status: 200,
+        json: async () => ({ status: "ok" }),
+      });
+
+      // Payload larger than the chunking budget (1200 bytes)
+      const bigItem = { id: "p1", name: "x".repeat(1500) };
+      await apiService.updateDataOnController(
+        "192.168.1.250",
+        { "presets[]": [bigItem] },
+        { atomic: true },
+      );
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("should report HTTP errors via error field instead of throwing", async () => {
+      mockFetch.mockResolvedValue({
+        status: 500,
+        json: async () => ({ message: "server error" }),
+      });
+
+      const result = await apiService.updateDataOnController(
+        "192.168.1.250",
+        { "presets[id=p1]": [] },
+        { atomic: true },
+      );
+
+      // Non-2xx responses surface the parsed error body in jsonData
+      expect(result.jsonData).toEqual({ message: "server error" });
+      expect(result.error).toMatchObject({ status: 500 });
+      expect(result.status).toBe(500);
+    });
+
     it("should remember v2 info support per controller after success", async () => {
       const v2Payload = {
         version: 2,

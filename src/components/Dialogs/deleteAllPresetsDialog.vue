@@ -67,7 +67,7 @@ import { ref, computed } from "vue";
 import { useDialogPluginComponent } from "quasar";
 import { useAppDataStore } from "src/stores/appDataStore";
 import { useControllersStore } from "src/stores/controllersStore";
-import { createAbortTimeout } from "src/services/tools";
+import { apiService } from "src/services/api";
 
 export default {
   name: "deleteAllPresetsDialog",
@@ -100,21 +100,12 @@ export default {
         const allControllerPresets = {};
         for (const controller of controllers.data) {
           try {
-            const readAbort = createAbortTimeout(5000, () => {
-              console.warn(
-                `Timeout fetching presets from ${controller.ip_address} (5s)`,
-              );
-            });
-            const response = await fetch(
-              `http://${controller.ip_address}/data`,
-              { signal: readAbort.signal },
-            );
-            readAbort.clear();
-            if (response.ok) {
-              const data = await response.json();
-              if (data.presets && Array.isArray(data.presets)) {
-                allControllerPresets[controller.ip_address] = data.presets;
-              }
+            const { jsonData: data, error } =
+              await apiService.getDataFromController(controller.ip_address, {
+                timeout: 5000,
+              });
+            if (!error && data?.presets && Array.isArray(data.presets)) {
+              allControllerPresets[controller.ip_address] = data.presets;
             }
           } catch (error) {
             console.error(
@@ -140,18 +131,10 @@ export default {
           for (const preset of allControllerPresets[ip]) {
             try {
               let payload = { [`presets[id=${preset.id}]`]: [] };
-              const writeAbort = createAbortTimeout(5000, () => {
-                console.warn(`Timeout deleting preset from ${ip} (5s)`);
+              await apiService.updateDataOnController(ip, payload, {
+                timeout: 5000,
+                atomic: true,
               });
-              await fetch(`http://${ip}/data`, {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                },
-                body: JSON.stringify(payload),
-                signal: writeAbort.signal,
-              });
-              writeAbort.clear();
 
               // Update progress
               progress.value.completed++;

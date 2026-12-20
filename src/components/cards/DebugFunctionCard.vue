@@ -85,6 +85,7 @@ import { infoDataStore } from "src/stores/infoDataStore";
 import { configDataStore } from "src/stores/configDataStore";
 import { useControllersStore } from "src/stores/controllersStore";
 import { useAppDataStore } from "src/stores/appDataStore";
+import { apiService } from "src/services/api";
 import { ref, watch } from "vue";
 
 export default {
@@ -139,14 +140,14 @@ export default {
       for (const controller of controllers.data) {
         if (!controller.ip_address) continue;
         try {
-          const response = await fetch(`http://${controller.ip_address}/data`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          });
-          if (!response.ok) {
+          const { error } = await apiService.updateDataOnController(
+            controller.ip_address,
+            payload,
+            { atomic: true },
+          );
+          if (error) {
             console.warn(
-              `Failed to clear data on ${controller.hostname}: HTTP ${response.status}`,
+              `Failed to clear data on ${controller.hostname}: ${error.message || error.status}`,
             );
           } else {
             console.log(

@@ -69,51 +69,44 @@ export async function broadcastToControllers(
  * @returns {Promise<Object>} Response data
  */
 export async function getModifyPost(ipAddress, modifyFn, timeoutMs = 8000) {
-  const abort = createAbortTimeout(timeoutMs, () => {
-    console.log(`⏰ Timeout reached for ${ipAddress}`);
-  });
-
-  try {
-    // GET existing data
-    const getResponse = await fetch(`http://${ipAddress}/data`, {
-      signal: abort.signal,
+  // GET existing data (through ApiService: Basic-auth, 429 retry, queueing)
+  const { jsonData: existingData, error: getError } =
+    await apiService.getDataFromController(ipAddress, {
+      timeout: timeoutMs,
       headers: {
         "Cache-Control": "no-cache",
         Accept: "application/json",
       },
     });
 
-    if (!getResponse.ok) {
-      throw new Error(`GET failed with status ${getResponse.status}`);
-    }
+  if (getError || !existingData) {
+    throw new Error(
+      `GET failed: ${getError?.message || getError?.status || "no data"}`,
+    );
+  }
 
-    const existingData = await getResponse.json();
+  // Modify data
+  const payload = await modifyFn(existingData);
 
-    // Modify data
-    const payload = await modifyFn(existingData);
+  if (!payload) {
+    // No changes needed
+    return { skipped: true, existingData };
+  }
 
-    if (!payload) {
-      // No changes needed
-      return { skipped: true, existingData };
-    }
-
-    // POST modified data
-    const postResponse = await fetch(`http://${ipAddress}/data`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-      signal: abort.signal,
+  // POST modified data
+  const { jsonData: result, error: postError } =
+    await apiService.updateDataOnController(ipAddress, payload, {
+      timeout: timeoutMs,
+      atomic: true,
     });
 
-    if (!postResponse.ok) {
-      throw new Error(`POST failed with status ${postResponse.status}`);
-    }
-
-    const result = await postResponse.json();
-    return { success: true, data: result };
-  } finally {
-    abort.clear();
+  if (postError) {
+    throw new Error(
+      `POST failed: ${postError.message || postError.status || "unknown error"}`,
+    );
   }
+
+  return { success: true, data: result };
 }
 
 function makeID() {
