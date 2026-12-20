@@ -6,7 +6,7 @@ import {
   getModifyPost,
 } from "src/services/tools";
 import { apiService } from "src/services/api.js";
-import { syncService } from "src/services/syncService.js";
+import { convergence } from "src/services/convergence.js";
 
 export const useAppDataStore = defineStore("appData", {
   state: () => ({
@@ -850,8 +850,10 @@ export const useAppDataStore = defineStore("appData", {
       this.syncStatus = storeStatus.sync.RUNNING;
 
       try {
-        // Use the simplified sync service (no distributed locking to avoid HTTP 400 errors)
-        const success = await syncService.synchronizeData(progressCallback);
+        // The convergence module owns the entire sync (ADR 0001).
+        const success = await convergence.syncAll({
+          onProgress: progressCallback,
+        });
 
         if (success) {
           // Refresh local data after sync

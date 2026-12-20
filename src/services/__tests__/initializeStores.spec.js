@@ -40,7 +40,7 @@ vi.mock("../api", () => ({
 
 import initializeStores from "../initializeStores";
 import { useAppDataStore } from "../../stores/appDataStore";
-import { syncService } from "../syncService";
+import { convergence } from "../convergence";
 import { storeStatus } from "../../stores/storeConstants";
 
 describe("Read-only frontend initialization", () => {
@@ -51,9 +51,7 @@ describe("Read-only frontend initialization", () => {
 
   it("loads controller data without starting replication on opening or switching", async () => {
     const appData = useAppDataStore();
-    const sync = vi
-      .spyOn(syncService, "synchronizeData")
-      .mockResolvedValue(true);
+    const sync = vi.spyOn(convergence, "syncAll").mockResolvedValue(true);
     const load = vi.spyOn(appData, "fetchData");
     try {
       await initializeStores({ force: true });
