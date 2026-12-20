@@ -260,8 +260,7 @@
       "gateTooltip": "Pausiert den Spread-Spectrum-Frequenzdurchlauf, solange ein aktiver Kanal unter diesen Prozentwert gedimmt ist. Frequenzwechsel können bei geringer Helligkeit sichtbare Störungen verursachen, während die EMV-Energie dort ohnehin gering ist. 0 = immer durchlaufen (ohne Schwelle).",
       "phaseShift": "Phasenverschiebungs-Einstellungen",
       "phaseShiftMode": "Phasenverschiebungsmodus",
-      "resetChanges": "Alle Änderungen zurücksetzen",
-      "gateRequires": "Die Spread-Spectrum-Helligkeitsschwelle erfordert Firmware {version} oder neuer."
+      "resetChanges": "Alle Änderungen zurücksetzen"
     },
     "colorModel": {
       "title": "Leuchtenkonfiguration",
@@ -345,8 +344,7 @@
       },
       "defaultFade": "Default fade time (ms)",
       "defaultFadeHint": "Applied to ordinary colour changes. 0 means an immediate step.",
-      "defaultFadeRange": "Valid range: 0-60000 ms",
-      "defaultFadeRequires": "Die Standard-Überblendzeit erfordert Firmware {version} oder neuer."
+      "defaultFadeRange": "Valid range: 0-60000 ms"
     },
     "webappUpdate": {
       "title": "Webapp-Update",
@@ -397,8 +395,7 @@
       "confirmMessage": "Restore the snapshot from {time}? The controller will reboot.",
       "confirmCrossGen": "This snapshot was created by firmware {fw} (API {api}) and may not be compatible with the running firmware. Restore it anyway? The controller will reboot.",
       "forceRestore": "Force restore",
-      "id": "ID",
-      "requiresFirmware": "Sicherungen auf dem Controller erfordern Firmware {version} oder neuer."
+      "id": "ID"
     },
     "saveRestoreConfig": {
       "title": "Konfiguration speichern / wiederherstellen",

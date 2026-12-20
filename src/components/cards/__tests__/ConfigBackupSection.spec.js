@@ -83,21 +83,8 @@ describe("Config backup section", () => {
     expect(wrapper.text()).toContain("abcdef123456");
   });
 
-  it("states the firmware requirement instead of probing an older controller", async () => {
-    mocks.info.data = { app: { git_version: "V5.1.0-44-develop" } };
-    const wrapper = mountCard();
-    await flushPromises();
-
-    expect(wrapper.vm.featureUnsupported).toBe(true);
-    expect(mocks.api.getConfigBackups).not.toHaveBeenCalled();
-    expect(wrapper.text()).toContain(
-      "cards.configBackup.requiresFirmware V5.1.0-45",
-    );
-    expect(wrapper.text()).not.toContain("cards.configBackup.refresh");
-    expect(wrapper.text()).not.toContain("cards.configBackup.restore");
-  });
-
-  it("hides restore controls and states the firmware requirement when the API is absent", async () => {
+  it("probes any firmware version and hides restore controls when the API is absent", async () => {
+    mocks.info.data = { app: { git_version: "V5.0-417-develop" } };
     mocks.api.getConfigBackups.mockResolvedValue({
       jsonData: null,
       error: { status: 404, statusText: "Not Found" },
@@ -106,11 +93,8 @@ describe("Config backup section", () => {
     const wrapper = mountCard();
     await flushPromises();
 
-    expect(wrapper.vm.featureUnsupported).toBe(true);
-    expect(wrapper.text()).toContain(
-      "cards.configBackup.requiresFirmware V5.1.0-45",
-    );
-    expect(wrapper.text()).not.toContain("cards.configBackup.refresh");
+    expect(mocks.api.getConfigBackups).toHaveBeenCalled();
+    expect(wrapper.vm.probeUnsupported).toBe(true);
     expect(wrapper.text()).not.toContain("cards.configBackup.restore");
   });
 
