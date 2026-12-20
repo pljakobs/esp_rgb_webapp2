@@ -493,6 +493,116 @@ describe("schemaValidator", () => {
       });
     });
 
+    it.each([-1, 0, 7, 65535])(
+      "preserves valid target index %s and stable identity",
+      (light) => {
+        const scene = {
+          id: "scene-light",
+          name: "Light Target",
+          group_id: "group-1",
+          settings: [
+            { controller_id: "ctrl-1", pos: 0, light, light_id: "light-uuid" },
+          ],
+        };
+        const result = validateScene(scene);
+        expect(result.settings[0]).toEqual({
+          controller_id: "ctrl-1",
+          pos: 0,
+          light,
+          light_id: "light-uuid",
+        });
+      },
+    );
+
+    it.each([-2, 65536, 1.5, "7", null, NaN, Infinity])(
+      "rejects invalid index %s rather than routing to a default",
+      (light) => {
+        expect(() =>
+          validateScene({
+            id: "scene-light",
+            name: "Light Target",
+            group_id: "group-1",
+            settings: [{ controller_id: "ctrl-1", pos: 0, light }],
+          }),
+        ).toThrow("light must be an integer");
+      },
+    );
+
+    it.each([null, "", "light-uuid"])(
+      "preserves firmware light_id value %s",
+      (lightId) => {
+        const result = validateScene({
+          id: "scene-light",
+          name: "Light Target",
+          group_id: "group-1",
+          settings: [{ controller_id: "ctrl-1", pos: 0, light_id: lightId }],
+        });
+        expect(result.settings[0].light_id).toBe(lightId);
+      },
+    );
+
+    it.each([7, {}, false])(
+      "rejects non-string light identity %s",
+      (lightId) => {
+        expect(() =>
+          validateScene({
+            id: "scene-light",
+            name: "Light Target",
+            group_id: "group-1",
+            settings: [{ controller_id: "ctrl-1", pos: 0, light_id: lightId }],
+          }),
+        ).toThrow("light_id must be a string or null");
+      },
+    );
+
+    it("leaves unqualified 5.0 steps unqualified and does not mutate input colours", () => {
+      const scene = {
+        id: "scene-legacy",
+        name: "Legacy Step",
+        group_id: "group-1",
+        settings: [
+          {
+            controller_id: "ctrl-1",
+            pos: 0,
+            color: { hsv: { h: 1.5, s: 50, v: 10, ct: 2700 } },
+          },
+          {
+            controller_id: "ctrl-1",
+            pos: 1,
+            color: { Preset: { id: "removed-step" } },
+          },
+        ],
+      };
+      const original = JSON.parse(JSON.stringify(scene));
+      const validated = validateScene(scene);
+      expect(scene).toEqual(original);
+      expect(validated.settings[0]).not.toHaveProperty("light");
+      expect(validated.settings[0]).not.toHaveProperty("light_id");
+      expect(validated.settings[0].color.hsv.h).toBe(1);
+      expect(validated.settings[1].color).toEqual({
+        Preset: { id: "removed-step" },
+      });
+    });
+
+    it("converts flattened references to the ConfigDB tagged shape without losing metadata", () => {
+      const result = validateScene({
+        id: "scene-flat",
+        name: "Flat Reference",
+        group_id: "group-1",
+        settings: [
+          {
+            controller_id: "ctrl-1",
+            pos: 0,
+            color: { id: "preset", extension: true },
+          },
+        ],
+      });
+      expect(result.settings[0].color).toEqual({
+        Preset: { id: "preset" },
+        extension: true,
+      });
+    });
+
     it("should throw error if id is missing", () => {
       expect(() =>
         validateScene({ name: "No ID", group_id: "group-1", settings: [] }),

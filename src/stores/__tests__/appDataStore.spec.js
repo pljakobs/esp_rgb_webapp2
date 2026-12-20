@@ -75,7 +75,7 @@ vi.mock("../../services/tools.js", () => ({
 
 const { useControllersStore } = await import("../controllersStore.js");
 const { apiService } = await import("../../services/api.js");
-const { syncService } = await import("../../services/syncService.js");
+const { convergence } = await import("../../services/convergence.js");
 const { storeStatus } = await import("../storeConstants.js");
 const { useAppDataStore } = await import("../appDataStore.js");
 
@@ -157,7 +157,7 @@ describe("AppDataStore", () => {
       it("allows another sync after a completed one and refreshes local data", async () => {
         store.syncStatus = storeStatus.sync.COMPLETED;
         store.storeStatus = storeStatus.store.READY;
-        const synchronize = vi.spyOn(syncService, "synchronizeData").mockResolvedValue(true);
+        const synchronize = vi.spyOn(convergence, "syncAll").mockResolvedValue(true);
         const refresh = vi.spyOn(store, "fetchData").mockResolvedValue();
         try {
           expect(await store.synchronizeAllData()).toBe(true);
@@ -171,7 +171,7 @@ describe("AppDataStore", () => {
       });
 
       it("reports failure when the current controller cannot be refreshed after sync", async () => {
-        const synchronize = vi.spyOn(syncService, "synchronizeData").mockResolvedValue(true);
+        const synchronize = vi.spyOn(convergence, "syncAll").mockResolvedValue(true);
         apiService.getData.mockResolvedValue({ jsonData: null });
         try {
           expect(await store.synchronizeAllData()).toBe(false);
