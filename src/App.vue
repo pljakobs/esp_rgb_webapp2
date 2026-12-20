@@ -9,7 +9,6 @@ import { localhost } from "src/stores/storeConstants";
 import initializeStores from "src/services/initializeStores";
 import initializeNotifications from "src/services/notifications";
 import initializeAppCommands from "src/services/appCommands";
-import initializeLogService from "src/services/logServices";
 import { useQuasar } from "quasar";
 
 export default defineComponent({
@@ -109,7 +108,6 @@ export default defineComponent({
         await runInitializeStores();
         initializeNotifications();
         initializeAppCommands();
-        initializeLogService();
 
         // Setup fullscreen for mobile devices
         if ($q.platform.is.mobile) {
