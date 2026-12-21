@@ -7,6 +7,14 @@ vi.mock("quasar", async (importOriginal) => ({
   ...(await importOriginal()),
   Dialog: { create: mocks.dialogCreate },
 }));
+// The inline editor sections are covered by their own suites; here only their
+// presence per light profile matters.
+vi.mock("src/components/cards/colorPickerSections/HsvSection.vue", () => ({
+  default: { name: "HsvSection", props: ["profile", "modelValue"], template: "<div class='hsv-stub' />" },
+}));
+vi.mock("src/components/cards/colorPickerSections/RawSection.vue", () => ({
+  default: { name: "RawSection", props: ["profile", "modelValue"], template: "<div class='raw-stub' />" },
+}));
 
 import SceneTimeline from "./SceneTimeline.vue";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
@@ -320,6 +328,64 @@ describe("SceneTimeline block drag & drop", () => {
     expect(mocks.dialogCreate.mock.calls[2][0].componentProps.type).toBe("RAW");
     expect(mocks.dialogCreate.mock.calls[2][0].componentProps.initialColor).toEqual({
       raw: { r: 10, g: 20, b: 30, ww: 0, cw: 0 },
+    });
+    wrapper.unmount();
+  });
+
+  it("shows profile-aware inline color controls in the block editor", async () => {
+    const scene = makeScene();
+    const wrapper = timeline(scene);
+
+    // Unresolved light (legacy path): no inline controls.
+    wrapper.vm.selectBlock("led-tr:1", 0);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.selProfile).toBeNull();
+    expect(wrapper.find(".hsv-stub").exists()).toBe(false);
+    expect(wrapper.find(".raw-stub").exists()).toBe(false);
+
+    // Tunable white: brightness + CT section, plus the ww/cw raw picker.
+    scene.tracks.push({
+      light: "Desk Panel",
+      blocks: [{ label: "w", color: { hsv: { h: 0, s: 0, v: 100, ct: 4000 } }, start: 0, dur: 5, trans: 0 }],
+    });
+    wrapper.vm.selectBlock("Desk Panel", 0);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.selProfile.ct).toBe(true);
+    expect(wrapper.find(".hsv-stub").exists()).toBe(true);
+    expect(wrapper.find(".raw-stub").exists()).toBe(true);
+
+    // Single channel: brightness-only control, no raw picker.
+    scene.tracks.push({
+      light: "Accent LED",
+      blocks: [{ label: "a", color: { raw: { r: 512, g: 0, b: 0, ww: 0, cw: 0 } }, start: 0, dur: 5, trans: 0 }],
+    });
+    wrapper.vm.selectBlock("Accent LED", 0);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.selProfile.channels).toEqual(["output"]);
+    expect(wrapper.find(".hsv-stub").exists()).toBe(true);
+    expect(wrapper.find(".raw-stub").exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("writes inline section edits into the block's end point natively", () => {
+    const scene = makeScene();
+    const wrapper = timeline(scene);
+    scene.tracks.push({
+      light: "Desk Panel",
+      blocks: [{ label: "w", color: { hsv: { h: 0, s: 0, v: 100, ct: 4000 } }, start: 0, dur: 5, trans: 0 }],
+    });
+    wrapper.vm.selectBlock("Desk Panel", 0);
+
+    // HsvSection emits { hsv, ct } as siblings; the block stores hsvct.
+    wrapper.vm.onSectionColor("to", { hsv: { h: 0, s: 0, v: 60 }, ct: 3000 });
+    expect(scene.tracks[1].blocks[0].color).toEqual({
+      hsv: { h: 0, s: 0, v: 60, ct: 3000 },
+    });
+
+    // RawSection emits named raw channels; stored as raw.
+    wrapper.vm.onSectionColor("to", { raw: { r: 100, g: 0, b: 0, ww: 200, cw: 50 } });
+    expect(scene.tracks[1].blocks[0].color).toEqual({
+      raw: { r: 100, g: 0, b: 0, ww: 200, cw: 50 },
     });
     wrapper.unmount();
   });

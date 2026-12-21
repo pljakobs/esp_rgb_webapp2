@@ -177,6 +177,36 @@
             </div>
           </q-card-section>
           <q-card-section>
+          <!-- Profile-aware color controls, mirroring ColorPickerCard:
+               single-channel lights get one brightness control, tunable
+               whites brightness + color balance plus a ww/cw raw picker. -->
+          <div v-if="selProfile" class="q-mt-md">
+            <div class="text-caption text-grey">
+              Color controls
+              <q-tooltip>
+                The controls follow the light's profile, like the color picker
+                card: single-channel lights only offer brightness, tunable
+                whites brightness and color balance plus raw ww/cw sliders.
+              </q-tooltip>
+            </div>
+            <div class="q-mt-xs">
+              <HsvSection
+                :key="`hsv-${sel.light}`"
+                :profile="selProfile"
+                :model-value="endpointColor('to')"
+                dialog-height="220px"
+                @update:model-value="onSectionColor('to', $event)"
+              />
+              <RawSection
+                v-if="selProfile.channels.length > 1"
+                :key="`raw-${sel.light}`"
+                :profile="selProfile"
+                :model-value="endpointColor('to')"
+                dialog-height="220px"
+                @update:model-value="onSectionColor('to', $event)"
+              />
+            </div>
+          </div>
           <div class="q-mt-md">
             <div class="text-caption text-grey">Label</div>
             <q-input
@@ -382,6 +412,8 @@
 import { ref, computed, onUnmounted } from "vue";
 import { Dialog } from "quasar";
 import colorPickerDialog from "src/components/Dialogs/colorPickerDialog.vue";
+import HsvSection from "src/components/cards/colorPickerSections/HsvSection.vue";
+import RawSection from "src/components/cards/colorPickerSections/RawSection.vue";
 import { lightProfile } from "src/services/virtualLights";
 import { mockPresets, mockControllers, lightColor } from "./mockData";
 import {
@@ -581,13 +613,41 @@ const emit = defineEmits(["back"]);
     // Color picking reuses the app's picker sections (HsvSection /
     // RawSection) via colorPickerDialog, driven by the track light's profile:
     // RGB lights get the HSV wheel, tunable-white lights the brightness + CT
-    // sliders, single-channel lights a brightness-only control. The picked
-    // result is stored in the block in the picker's native format (hsvct or
-    // raw) — no hex round-trip.
+    // sliders plus a ww/cw raw picker, single-channel lights a brightness-only
+    // control. The picked result is stored in the block in the picker's native
+    // format (hsvct or raw) — no hex round-trip.
     const trackProfile = (lightName) => {
       const resolved = resolveLight(lightName, mockControllers);
       const light = resolved?.controller?.lights?.[resolved.lightIndex];
       return lightProfile(light);
+    };
+    // Profile of the selected block's light (null when unresolved, e.g. the
+    // legacy picker path). Drives the inline color controls in the editor.
+    const selProfile = computed(() => {
+      if (!sel.value) return null;
+      const resolved = resolveLight(sel.value.light, mockControllers);
+      if (!resolved) return null;
+      return lightProfile(resolved.controller.lights[resolved.lightIndex]);
+    });
+    // Seed value for the inline sections: the endpoint's native color, or a
+    // neutral default when the endpoint is empty.
+    const endpointColor = (target) => {
+      const color =
+        target === "from" ? sel.value?.b.from : sel.value?.b.color;
+      if (color?.hsv) return { hsv: { ...color.hsv } };
+      if (color?.raw) return { raw: { ...color.raw } };
+      return { hsv: { h: 0, s: 0, v: 100 } };
+    };
+    // Inline section edits write straight into the block's end point, keeping
+    // the section's native format (hsvct or raw).
+    const onSectionColor = (target, result) => {
+      const color = pickerResultToColor(result);
+      if (!color || !sel.value) return;
+      if (target === "from") setFrom(color);
+      else {
+        sel.value.b.color = color;
+        onEdited();
+      }
     };
     // Seed the picker from the endpoint's current color, keeping its format:
     // an hsvct endpoint seeds the HSV picker, a raw endpoint the RAW picker.
