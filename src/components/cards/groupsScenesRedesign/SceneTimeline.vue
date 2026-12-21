@@ -25,6 +25,23 @@
       <div class="text-caption text-grey">
         t = {{ playhead.toFixed(1) }}s / {{ duration }}s
       </div>
+      <q-select
+        v-if="groups.length"
+        :model-value="scene.groupId || null"
+        :options="groupOptions"
+        label="Group"
+        dense
+        outlined
+        emit-value
+        map-options
+        clearable
+        class="group-select"
+        @update:model-value="setGroup"
+      >
+        <template v-slot:prepend>
+          <svgIcon name="light_group" size="18px" />
+        </template>
+      </q-select>
       <q-btn color="primary" label="Apply" class="q-ml-auto" @click="apply" />
       <q-btn flat label="Capture as new…" />
       <q-btn flat label="Duplicate" />
@@ -444,6 +461,7 @@ import {
   trackToCmds,
   pickerResultToColor,
   colorToHex,
+  expandTracksForGroup,
 } from "./sceneCommands";
 import { applySceneToControllers } from "./scenePlayback";
 
@@ -453,13 +471,34 @@ const props = defineProps({
   // fixtures so the component stays usable standalone.
   controllers: { type: Array, default: null },
   presets: { type: Array, default: null },
+  groups: { type: Array, default: null },
   lightColor: { type: Function, default: null },
 });
 const emit = defineEmits(["back", "apply", "saved"]);
 
 const controllers = computed(() => props.controllers ?? fallbackControllers);
 const presets = computed(() => props.presets ?? fallbackPresets);
+const groups = computed(() => props.groups ?? []);
 const lightColor = (name) => (props.lightColor ?? fallbackLightColor)(name);
+
+// Group assignment: picking a group expands the timeline with the group's
+// lights (empty tracks) so blocks can be added to them; clearing keeps the
+// existing tracks.
+const groupOptions = computed(() =>
+  groups.value.map((g) => ({ label: g.name, value: g.id })),
+);
+const setGroup = (groupId) => {
+  // The scene object is owned by the parent/store and mutated in place
+  // throughout this editor (same pattern as block edits).
+  // eslint-disable-next-line vue/no-mutating-props
+  props.scene.groupId = groupId ?? "";
+  // eslint-disable-next-line vue/no-mutating-props
+  props.scene.tracks = expandTracksForGroup(
+    props.scene,
+    groups.value,
+    controllers.value,
+  );
+};
 
 const sel = ref(null);
 const editorOpen = ref(false);
@@ -499,6 +538,7 @@ const editorOpen = ref(false);
       if (!t || atQueueLimit(t)) return;
       const last = t.blocks[t.blocks.length - 1];
       t.blocks.push({
+        id: `blk-${Math.random().toString(36).slice(2, 10)}`,
         label: "New",
         color: last?.color ?? { hsv: { h: 45, s: 16, v: 100, ct: 3000 } },
         from: null,

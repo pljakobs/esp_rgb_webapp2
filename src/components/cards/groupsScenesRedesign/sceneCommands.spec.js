@@ -4,6 +4,7 @@ import {
   blockToCommand,
   trackToCmds,
   sceneToControllerPayloads,
+  expandTracksForGroup,
   recomputeStarts,
   trackDuration,
   sceneEnd,
@@ -297,5 +298,41 @@ describe("queue limits", () => {
     expect(queueLimitFor({ soc: "esp32" })).toBe(QUEUE_LIMITS.esp32);
     expect(queueLimitFor({ soc: "esp8266" })).toBe(20);
     expect(queueLimitFor(undefined)).toBe(QUEUE_LIMITS.esp32);
+  });
+});
+
+describe("expandTracksForGroup", () => {
+  const groups = [
+    { id: "g1", name: "Büro", lights: ["Ceiling", "Counter", "Ghost"] },
+  ];
+
+  it("adds an empty track per group light without one", () => {
+    const scene = {
+      groupId: "g1",
+      tracks: [{ light: "Ceiling", blocks: [{ dur: 1 }] }],
+    };
+    const tracks = expandTracksForGroup(scene, groups, mockControllers);
+    expect(tracks.map((t) => t.light)).toEqual(["Ceiling", "Counter"]);
+    // The existing track is untouched; new tracks start empty.
+    expect(tracks[0].blocks).toHaveLength(1);
+    expect(tracks[1].blocks).toHaveLength(0);
+  });
+
+  it("keeps tracks as-is without a group or unknown group", () => {
+    const scene = { groupId: "", tracks: [{ light: "Main", blocks: [] }] };
+    expect(expandTracksForGroup(scene, groups, mockControllers)).toEqual(
+      scene.tracks,
+    );
+    const unknown = { groupId: "nope", tracks: [{ light: "Main", blocks: [] }] };
+    expect(expandTracksForGroup(unknown, groups, mockControllers)).toEqual(
+      unknown.tracks,
+    );
+  });
+
+  it("does not mutate the original track list", () => {
+    const scene = { groupId: "g1", tracks: [] };
+    const tracks = expandTracksForGroup(scene, groups, mockControllers);
+    expect(scene.tracks).toHaveLength(0);
+    expect(tracks).not.toBe(scene.tracks);
   });
 });

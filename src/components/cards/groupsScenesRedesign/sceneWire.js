@@ -68,7 +68,9 @@ function wireBlockToUiBlock(block) {
 // resolved wire targets; `pos` is the position within the scene.
 function uiBlockToWireBlock(block, { controllerId, lightId, light, pos }) {
   const wire = {
-    id: block.id,
+    // Blocks need a stable id on the wire; generated ones (freshly added
+    // timeline blocks) get one here.
+    id: block.id || `blk-${Math.random().toString(36).slice(2, 10)}`,
     controller_id: String(controllerId),
     pos,
     color: wireColor(block.color),

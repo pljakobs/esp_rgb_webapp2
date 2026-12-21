@@ -5,6 +5,7 @@
       :scene="openScene"
       :controllers="controllers"
       :presets="presets"
+      :groups="groups"
       :light-color="lightColor"
       @back="onBack"
       @apply="onApplied"
@@ -48,7 +49,9 @@
                   class="q-ml-xs"
                 />
               </div>
-              <div class="text-caption text-grey">{{ groupName(s.groupId) }}</div>
+              <div class="text-caption text-grey">
+                {{ groupName(s.groupId) || "No group" }}
+              </div>
               <div class="row q-gutter-xs q-my-sm">
                 <span
                   v-for="(t, i) in s.tracks"
@@ -72,6 +75,12 @@
                   <span class="q-ml-sm">Edit</span>
                 </template>
               </q-btn>
+              <q-btn flat color="negative" class="q-ml-auto" @click="deleteScene(s)">
+                <template v-slot:default>
+                  <svgIcon name="delete" size="18px" />
+                  <span class="q-ml-sm">Delete</span>
+                </template>
+              </q-btn>
             </q-card-actions>
           </q-card>
         </div>
@@ -82,9 +91,11 @@
 
 <script>
 import { ref } from "vue";
-import { Notify } from "quasar";
+import { Dialog, Notify } from "quasar";
+import deleteItemDialog from "src/components/Dialogs/deleteItemDialog.vue";
+import sceneGroupPickerDialog from "src/components/Dialogs/sceneGroupPickerDialog.vue";
 import SceneTimeline from "./SceneTimeline.vue";
-import { colorToHex } from "./sceneCommands";
+import { colorToHex, expandTracksForGroup } from "./sceneCommands";
 import { useGroupsScenesData } from "./useGroupsScenesData";
 import { applySceneToControllers } from "./scenePlayback";
 
@@ -107,8 +118,32 @@ export default {
     const openScene = ref(null);
     const groupName = (id) => groups.value.find((g) => g.id === id)?.name ?? id;
 
+    // A new scene picks its group up front: the timeline then opens with
+    // that group's lights as tracks. Leaving the group empty creates a
+    // groupless scene whose lights are picked manually in the timeline.
     const createScene = () => {
-      openScene.value = newScene();
+      Dialog.create({
+        component: sceneGroupPickerDialog,
+        componentProps: { groups: groups.value },
+      }).onOk((result) => {
+        const scene = newScene();
+        scene.groupId = result.groupId;
+        scene.tracks = expandTracksForGroup(
+          scene,
+          groups.value,
+          controllers.value,
+        );
+        openScene.value = scene;
+      });
+    };
+
+    // Delete goes through the shared confirmation dialog, which broadcasts
+    // the delete to all controllers and updates the local store.
+    const deleteScene = (scene) => {
+      Dialog.create({
+        component: deleteItemDialog,
+        componentProps: { item: scene, itemType: "scene" },
+      });
     };
 
     const applyScene = async (scene) => {
@@ -164,6 +199,7 @@ export default {
       groupName,
       colorToHex,
       createScene,
+      deleteScene,
       applyScene,
       onBack,
       onApplied,

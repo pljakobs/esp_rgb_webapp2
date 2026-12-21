@@ -47,7 +47,7 @@
             {{ l.name }}
             <svgIcon
               v-if="newGroup.lights.includes(l.name)"
-              name="check"
+              name="check_circle"
               size="16px"
               class="q-ml-xs"
             />
@@ -115,11 +115,16 @@
               flat
               dense
               round
-              icon="edit"
               class="q-ml-auto"
               @click="startEditGroup(g)"
-            />
-            <q-btn flat dense round icon="delete" @click="deleteGroup(g)" />
+            >
+              <svgIcon name="edit" size="18px" />
+              <q-tooltip>Edit group</q-tooltip>
+            </q-btn>
+            <q-btn flat dense round @click="deleteGroup(g)">
+              <svgIcon name="delete" size="18px" />
+              <q-tooltip>Delete group</q-tooltip>
+            </q-btn>
           </div>
           <div v-if="editingGroup?.id === g.id" class="q-mt-sm">
             <div class="row items-center q-gutter-sm">
@@ -151,7 +156,7 @@
                   {{ l.name }}
                   <svgIcon
                     v-if="editingGroup.lights.includes(l.name)"
-                    name="check"
+                    name="check_circle"
                     size="16px"
                     class="q-ml-xs"
                   />

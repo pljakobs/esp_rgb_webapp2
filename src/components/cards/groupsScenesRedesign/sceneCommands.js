@@ -36,6 +36,23 @@ export function resolveLight(lightName, controllers) {
   return null;
 }
 
+// Expand a scene's track list with the lights of the scene's group: every
+// light the group owns that has no track yet gets an empty track, so the
+// timeline shows all group lights and blocks can be added to them. Tracks
+// whose light is not a group member are kept as-is.
+export function expandTracksForGroup(scene, groups, controllers) {
+  const tracks = [...(scene.tracks ?? [])];
+  const group = (groups ?? []).find((g) => g.id === scene.groupId);
+  if (!group) return tracks;
+  for (const name of group.lights ?? []) {
+    if (tracks.some((t) => t.light === name)) continue;
+    const resolved = resolveLight(name, controllers ?? []);
+    if (!resolved) continue;
+    tracks.push({ light: name, blocks: [] });
+  }
+  return tracks;
+}
+
 // Normalize a picker result into the block's native color format. The picker
 // semantics define the format: the HSV picker emits hsvct (stored as
 // `{ hsv: {h, s, v, ct?} }`), the RAW picker emits raw channels (stored as

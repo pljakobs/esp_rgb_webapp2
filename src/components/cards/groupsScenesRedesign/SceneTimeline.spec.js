@@ -411,3 +411,70 @@ describe("SceneTimeline block drag & drop", () => {
     wrapper.unmount();
   });
 });
+
+describe("SceneTimeline group assignment", () => {
+  const groups = [
+    { id: "g1", name: "Büro", lights: ["led-tr:1", "led-tr:2"] },
+  ];
+  const controllers = [
+    {
+      id: "led-tr",
+      name: "led-tr",
+      soc: "esp32",
+      addr: "10.0.0.1",
+      lights: [
+        { name: "led-tr:1", index: 0 },
+        { name: "led-tr:2", index: 1 },
+      ],
+    },
+  ];
+
+  function timelineWithGroups(scene) {
+    return mount(SceneTimeline, {
+      props: { scene, groups, controllers },
+      global: {
+        stubs: ["q-btn", "q-tooltip", "q-badge", "q-input", "q-select", "svgIcon"],
+      },
+    });
+  }
+
+  it("expands the timeline with the group's lights when a group is picked", () => {
+    const scene = reactive({
+      name: "test",
+      groupId: "",
+      tracks: [{ light: "led-tr:1", blocks: [] }],
+    });
+    const wrapper = timelineWithGroups(scene);
+
+    wrapper.vm.setGroup("g1");
+
+    expect(scene.groupId).toBe("g1");
+    expect(scene.tracks.map((t) => t.light)).toEqual(["led-tr:1", "led-tr:2"]);
+    wrapper.unmount();
+  });
+
+  it("keeps existing tracks when the group is cleared", () => {
+    const scene = reactive({
+      name: "test",
+      groupId: "g1",
+      tracks: [
+        { light: "led-tr:1", blocks: [] },
+        { light: "led-tr:2", blocks: [] },
+      ],
+    });
+    const wrapper = timelineWithGroups(scene);
+
+    wrapper.vm.setGroup(null);
+
+    expect(scene.groupId).toBe("");
+    expect(scene.tracks.map((t) => t.light)).toEqual(["led-tr:1", "led-tr:2"]);
+    wrapper.unmount();
+  });
+
+  it("hides the group selector without groups", () => {
+    const scene = makeScene();
+    const wrapper = timeline(scene);
+    expect(wrapper.find(".group-select").exists()).toBe(false);
+    wrapper.unmount();
+  });
+});
