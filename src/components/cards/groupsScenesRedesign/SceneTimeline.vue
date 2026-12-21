@@ -30,6 +30,44 @@
       <q-btn flat label="Duplicate" />
     </div>
 
+    <q-menu
+      v-model="blockMenu"
+      :context-menu="true"
+      self="top start"
+      anchor="bottom start"
+    >
+      <q-list dense style="min-width: 140px">
+        <q-item clickable v-close-popup @click="menuDelete">
+          <q-item-section avatar>
+            <svgIcon name="delete" size="18px" />
+          </q-item-section>
+          <q-item-section>Delete block</q-item-section>
+        </q-item>
+        <q-item
+          clickable
+          v-close-popup
+          :disable="!blockMenuSel || blockMenuSel.i === 0"
+          @click="moveBlock(-1)"
+        >
+          <q-item-section avatar>
+            <svgIcon name="arrow_drop_down" size="18px" class="rotate-90" />
+          </q-item-section>
+          <q-item-section>Move earlier</q-item-section>
+        </q-item>
+        <q-item
+          clickable
+          v-close-popup
+          :disable="!blockMenuSel || blockMenuSel.i === lastIndexOfTrack"
+          @click="moveBlock(1)"
+        >
+          <q-item-section avatar>
+            <svgIcon name="arrow_drop_down" size="18px" class="-rotate-90" />
+          </q-item-section>
+          <q-item-section>Move later</q-item-section>
+        </q-item>
+      </q-list>
+    </q-menu>
+
     <div class="row q-col-gutter-md">
       <div class="col-12 col-xl-9">
         <div class="timeline-scroll">
@@ -71,7 +109,7 @@
                   :style="{ background: b.color, left: pct(b.start), width: pct(b.dur) }"
                   @click="selectBlock(t.light, i)"
                   @pointerdown="onBlockPointerDown($event, t.light, i)"
-                  @contextmenu.prevent="deleteBlockAt(t.light, i)"
+                  @contextmenu.prevent="openBlockMenu($event, t.light, i)"
                 >
                   <div
                     v-if="b.trans"
@@ -235,7 +273,7 @@
         <div v-else class="text-body2 text-grey">
           Click a block to edit its label, color, hold, and fade — or use the
           + button on a track to add a block. Drag to reorder; right-click a
-          block to delete it.
+          block for its context menu.
         </div>
       </div>
     </div>
@@ -310,6 +348,25 @@ export default {
     const removeBlock = () => {
       if (!sel.value) return;
       deleteBlockAt(sel.value.light, sel.value.i);
+    };
+
+    // Right-click context menu on a block. Quasar's context-menu mode
+    // positions the menu at the mouse event itself, so no anchor is needed.
+    const blockMenu = ref(false);
+    const blockMenuSel = ref(null);
+    const openBlockMenu = (ev, lightName, i) => {
+      selectBlock(lightName, i);
+      blockMenuSel.value = sel.value;
+      blockMenu.value = true;
+    };
+    const lastIndexOfTrack = computed(() => {
+      if (!blockMenuSel.value) return -1;
+      const t = trackOf(blockMenuSel.value.light);
+      return t ? t.blocks.length - 1 : -1;
+    });
+    const menuDelete = () => {
+      if (blockMenuSel.value)
+        deleteBlockAt(blockMenuSel.value.light, blockMenuSel.value.i);
     };
 
     const deleteBlockAt = (lightName, i) => {
@@ -469,6 +526,11 @@ export default {
       removeBlock,
       deleteBlockAt,
       moveBlock,
+      blockMenu,
+      blockMenuSel,
+      openBlockMenu,
+      menuDelete,
+      lastIndexOfTrack,
       drag,
       onBlockPointerDown,
       applyPreset,

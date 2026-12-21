@@ -101,7 +101,7 @@ describe("SceneTimeline block drag & drop", () => {
     wrapper.unmount();
   });
 
-  it("deletes a block on right-click and keeps the selection valid", () => {
+  it("opens the context menu on right-click and selects the block", () => {
     const scene = makeScene();
     const wrapper = timeline(scene);
 
@@ -109,10 +109,25 @@ describe("SceneTimeline block drag & drop", () => {
       new MouseEvent("contextmenu", { bubbles: true, cancelable: true })
     );
 
+    expect(wrapper.vm.blockMenu).toBe(true);
+    expect(wrapper.vm.blockMenuSel).toMatchObject({ light: "led-tr:1", i: 1 });
+    expect(wrapper.vm.sel).toMatchObject({ light: "led-tr:1", i: 1 });
+    // The menu alone must not delete anything.
+    expect(scene.tracks[0].blocks).toHaveLength(3);
+    wrapper.unmount();
+  });
+
+  it("deletes the menu-targeted block via menuDelete", () => {
+    const scene = makeScene();
+    const wrapper = timeline(scene);
+
+    wrapper.findAll(".block")[1].element.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true })
+    );
+    wrapper.vm.menuDelete();
+
     expect(scene.tracks[0].blocks.map((b) => b.label)).toEqual(["a", "c"]);
     expect(scene.tracks[0].blocks.map((b) => b.start)).toEqual([0, 11]);
-    // Nothing was selected before, so selection stays null.
-    expect(wrapper.vm.sel).toBe(null);
     wrapper.unmount();
   });
 
