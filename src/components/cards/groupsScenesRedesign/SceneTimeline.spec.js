@@ -1,7 +1,22 @@
 import { mount } from "@vue/test-utils";
 import { reactive } from "vue";
+import { vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ dialogCreate: vi.fn() }));
+vi.mock("quasar", async (importOriginal) => ({
+  ...(await importOriginal()),
+  Dialog: { create: mocks.dialogCreate },
+}));
+
 import SceneTimeline from "./SceneTimeline.vue";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+
+beforeEach(() => {
+  mocks.dialogCreate.mockReset();
+});
+afterEach(() => {
+  mocks.dialogCreate.mockReset();
+});
 
 function timeline(scene) {
   return mount(SceneTimeline, {
@@ -10,6 +25,19 @@ function timeline(scene) {
       stubs: ["q-btn", "q-tooltip", "q-badge", "q-input", "svgIcon"],
     },
   });
+}
+
+// Capture the onOk callback passed to Dialog.create so tests can simulate the
+// picker dialog's result.
+function captureDialogOk() {
+  const okCallbacks = [];
+  mocks.dialogCreate.mockImplementation(() => ({
+    onOk: (cb) => {
+      okCallbacks.push(cb);
+      return { onOk: () => {} };
+    },
+  }));
+  return (i = okCallbacks.length - 1) => okCallbacks[i];
 }
 
 function makeScene() {
@@ -223,6 +251,59 @@ describe("SceneTimeline block drag & drop", () => {
     expect(scene.tracks[0].blocks).toHaveLength(0);
     expect(wrapper.vm.sel).toBeNull();
     expect(wrapper.vm.editorOpen).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("opens the profile-aware picker and applies the picked color", async () => {
+    const scene = makeScene();
+    const wrapper = timeline(scene);
+    const getOnOk = captureDialogOk();
+
+    // "led-tr:1" is not a mock light -> legacy picker (no profile).
+    wrapper.vm.selectBlock("led-tr:1", 0);
+    wrapper.vm.openColorPicker("to");
+    expect(mocks.dialogCreate).toHaveBeenCalledTimes(1);
+    expect(mocks.dialogCreate.mock.calls[0][0].componentProps.type).toBe("HSV");
+    getOnOk()({ hsv: { h: 120, s: 100, v: 100 } });
+    expect(scene.tracks[0].blocks[0].color).toBe("#00ff00");
+
+    // A tunable-white light keeps the HSV picker (brightness + CT sliders).
+    wrapper.vm.openColorPicker("from");
+    expect(mocks.dialogCreate.mock.calls[1][0].componentProps.type).toBe("HSV");
+    getOnOk()({ hsv: { h: 0, s: 0, v: 80 } });
+    expect(scene.tracks[0].blocks[0].from).toBe("#cccccc");
+
+    // A single-channel light (Strip A) gets the brightness-only RAW picker.
+    scene.tracks.push({
+      light: "Strip A",
+      blocks: [{ label: "s", color: "#66e0c2", start: 0, dur: 5, trans: 0 }],
+    });
+    wrapper.vm.selectBlock("Strip A", 0);
+    wrapper.vm.openColorPicker("to");
+    expect(mocks.dialogCreate.mock.calls[2][0].componentProps.type).toBe("RAW");
+    getOnOk()({ raw: [512] });
+    expect(scene.tracks[1].blocks[0].color).toBe("#808080");
+    wrapper.unmount();
+  });
+
+  it("seeds the picker from the block's current color", () => {
+    const scene = makeScene();
+    const wrapper = timeline(scene);
+    captureDialogOk();
+
+    wrapper.vm.selectBlock("led-tr:1", 0);
+    wrapper.vm.openColorPicker("to");
+    // Block color #ff0000 -> hsv(0, 100, 100).
+    expect(mocks.dialogCreate.mock.calls[0][0].componentProps.initialColor).toEqual({
+      hsv: { h: 0, s: 100, v: 100 },
+    });
+
+    // The from-color seeds from `from` when set, else white.
+    wrapper.vm.setFrom("#0000ff");
+    wrapper.vm.openColorPicker("from");
+    expect(mocks.dialogCreate.mock.calls[1][0].componentProps.initialColor).toEqual({
+      hsv: { h: 240, s: 100, v: 100 },
+    });
     wrapper.unmount();
   });
 

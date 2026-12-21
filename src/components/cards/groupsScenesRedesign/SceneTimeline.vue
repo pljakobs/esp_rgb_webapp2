@@ -195,15 +195,28 @@
                 light's current color (firmware default).
               </q-tooltip>
             </div>
-            <q-input
-              :model-value="sel.b.from ?? ''"
-              dense
-              outlined
-              class="q-mt-xs"
-              placeholder="current color"
-              clearable
-              @update:model-value="setFrom($event)"
-            />
+            <div class="row q-gutter-xs q-mt-xs">
+              <q-input
+                :model-value="sel.b.from ?? ''"
+                dense
+                outlined
+                placeholder="current color"
+                clearable
+                class="col"
+                @update:model-value="setFrom($event)"
+              />
+              <q-btn
+                dense
+                outline
+                color="primary"
+                :aria-label="'Pick from color'"
+                @click="openColorPicker('from')"
+              >
+                <template v-slot:default>
+                  <svgIcon name="palette" size="16px" />
+                </template>
+              </q-btn>
+            </div>
             <div
               v-if="sel.b.from"
               class="picker q-mt-xs"
@@ -214,14 +227,27 @@
             <div class="text-caption text-grey">
               To color (end point)
             </div>
-            <q-input
-              v-model="sel.b.color"
-              dense
-              outlined
-              class="q-mt-xs"
-              placeholder="#rrggbb"
-              @update:model-value="onEdited"
-            />
+            <div class="row q-gutter-xs q-mt-xs">
+              <q-input
+                v-model="sel.b.color"
+                dense
+                outlined
+                placeholder="#rrggbb"
+                class="col"
+                @update:model-value="onEdited"
+              />
+              <q-btn
+                dense
+                outline
+                color="primary"
+                :aria-label="'Pick to color'"
+                @click="openColorPicker('to')"
+              >
+                <template v-slot:default>
+                  <svgIcon name="palette" size="16px" />
+                </template>
+              </q-btn>
+            </div>
             <div
               class="picker q-mt-xs"
               :style="{ background: sel.b.color }"
@@ -347,6 +373,9 @@
 
 <script setup>
 import { ref, computed, onUnmounted } from "vue";
+import { Dialog, colors } from "quasar";
+import colorPickerDialog from "src/components/Dialogs/colorPickerDialog.vue";
+import { lightProfile } from "src/services/virtualLights";
 import { mockPresets, mockControllers, lightColor } from "./mockData";
 import {
   recomputeStarts,
@@ -355,7 +384,10 @@ import {
   resolveLight,
   queueLimitFor,
   trackToCmds,
+  pickerResultToHex,
 } from "./sceneCommands";
+
+const { hexToRgb, rgbToHsv } = colors;
 
 const props = defineProps({
   scene: { type: Object, required: true },
@@ -537,6 +569,43 @@ const emit = defineEmits(["back"]);
       if (!sel.value) return;
       sel.value.b.from = val || null;
       onEdited();
+    };
+
+    // Color picking reuses the app's picker sections (HsvSection /
+    // RawSection) via colorPickerDialog, driven by the track light's profile:
+    // RGB lights get the HSV wheel, tunable-white lights the brightness + CT
+    // sliders, single-channel lights a brightness-only control. The picked
+    // result is converted back to the block's hex swatch.
+    const trackProfile = (lightName) => {
+      const resolved = resolveLight(lightName, mockControllers);
+      const light = resolved?.controller?.lights?.[resolved.lightIndex];
+      return lightProfile(light);
+    };
+    const pickerInitialColor = (target) => {
+      const hex = target === "from" ? sel.value?.b.from : sel.value?.b.color;
+      const rgb = hexToRgb(hex ?? "#ffffff");
+      const hsv = rgbToHsv(rgb);
+      return { hsv: { h: hsv.h, s: hsv.s, v: hsv.v } };
+    };
+    const openColorPicker = (target) => {
+      if (!sel.value) return;
+      const profile = trackProfile(sel.value.light);
+      const singleChannel = profile.channels.length === 1;
+      Dialog.create({
+        component: colorPickerDialog,
+        componentProps: {
+          type: singleChannel ? "RAW" : "HSV",
+          initialColor: pickerInitialColor(target),
+        },
+      }).onOk((result) => {
+        const hex = pickerResultToHex(result);
+        if (!hex || !sel.value) return;
+        if (target === "from") setFrom(hex);
+        else {
+          sel.value.b.color = hex;
+          onEdited();
+        }
+      });
     };
     const setDir = (val) => {
       if (!sel.value) return;

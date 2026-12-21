@@ -13,10 +13,12 @@ export const mockControllers = [
     addr: "192.168.29.224",
     online: true,
     syncStatus: "synchronized", // synchronized | stale | offline
+    // `type` drives the light profile (color picker sections): tunable white,
+    // RGB, or single-channel brightness (arch doc Q10).
     lights: [
-      { name: "Ceiling", color: "#ffb26b" },
-      { name: "Counter", color: "#fff3d6" },
-      { name: "Window", color: "#7fb3ff" },
+      { name: "Ceiling", type: "WWCW", color: "#ffb26b" },
+      { name: "Counter", type: "WWCW", color: "#fff3d6" },
+      { name: "Window", type: "RGB", color: "#7fb3ff" },
     ],
   },
   {
@@ -27,7 +29,7 @@ export const mockControllers = [
     addr: "192.168.29.225",
     online: true,
     syncStatus: "stale",
-    lights: [{ name: "Main", color: "#e8a0ff" }],
+    lights: [{ name: "Main", type: "RGBWW", color: "#e8a0ff" }],
   },
   {
     id: "facade-1",
@@ -38,8 +40,8 @@ export const mockControllers = [
     online: false,
     syncStatus: "offline",
     lights: [
-      { name: "Strip A", color: "#66e0c2" },
-      { name: "Strip B", color: "#66c2e0" },
+      { name: "Strip A", type: "SINGLE", color: "#66e0c2" },
+      { name: "Strip B", type: "SINGLE", color: "#66c2e0" },
     ],
   },
 ];

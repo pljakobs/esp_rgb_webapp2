@@ -36,16 +36,10 @@ export function resolveLight(lightName, controllers) {
   return null;
 }
 
-const HEX_TO_RGB = {
-  "#ffb26b": { r: 255, g: 178, b: 107 },
-};
-
 // Prototype-only: map a swatch hex to RAW channels. Production will carry HSV
 // or RAW directly in the block (see block shape below); the mock data predates
 // that, so unknown hexes fall back to a neutral warm white.
 export function hexToRaw(hex) {
-  const known = HEX_TO_RGB[hex?.toLowerCase()];
-  if (known) return { ...known, ww: 0, cw: 0 };
   const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? "");
   if (!m) return { r: 255, g: 243, b: 214, ww: 0, cw: 0 };
   const n = parseInt(m[1], 16);
@@ -55,6 +49,70 @@ export function hexToRaw(hex) {
     b: n & 255,
     ww: 0,
     cw: 0,
+  };
+}
+
+// Map a picker result back to the block's hex swatch. HSV results (RGB and
+// tunable-white lights) convert via HSV -> RGB; single-channel RAW results are
+// shown as a grey brightness swatch. `rawMax` is the controller's RAW ceiling
+// (classic 10-bit 1023 when not advertised).
+export function pickerResultToHex(result, rawMax = 1023) {
+  if (!result) return null;
+  if (result.hsv) {
+    const { h, s, v } = result.hsv;
+    const n = hsvToRgb({ h: h ?? 0, s: s ?? 0, v: v ?? 0 });
+    return (
+      "#" +
+      [n.r, n.g, n.b]
+        .map((c) => Math.round(c).toString(16).padStart(2, "0"))
+        .join("")
+    );
+  }
+  if (Array.isArray(result.raw)) {
+    const level = Math.round(((result.raw[0] ?? 0) / rawMax) * 255);
+    const g = Math.max(0, Math.min(255, level));
+    return (
+      "#" +
+      [g, g, g].map((c) => c.toString(16).padStart(2, "0")).join("")
+    );
+  }
+  return null;
+}
+
+// HSV -> RGB (h 0..360, s/v 0..100), matching the app's HSV convention.
+function hsvToRgb({ h, s, v }) {
+  const sat = s / 100;
+  const val = v / 100;
+  const c = val * sat;
+  const hp = (((h % 360) + 360) % 360) / 60;
+  const x = c * (1 - Math.abs((hp % 2) - 1));
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (hp < 1) {
+    r = c;
+    g = x;
+  } else if (hp < 2) {
+    r = x;
+    g = c;
+  } else if (hp < 3) {
+    g = c;
+    b = x;
+  } else if (hp < 4) {
+    g = x;
+    b = c;
+  } else if (hp < 5) {
+    r = x;
+    b = c;
+  } else {
+    r = c;
+    b = x;
+  }
+  const m = val - c;
+  return {
+    r: Math.round((r + m) * 255),
+    g: Math.round((g + m) * 255),
+    b: Math.round((b + m) * 255),
   };
 }
 

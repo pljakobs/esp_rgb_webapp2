@@ -11,6 +11,7 @@ import {
   presetToCommands,
   queueLimitFor,
   QUEUE_LIMITS,
+  pickerResultToHex,
 } from "./sceneCommands";
 import { mockControllers, mockScenes } from "./mockData";
 
@@ -205,6 +206,25 @@ describe("presetToCommands", () => {
     expect(cmds[0].ramp).toBe(2000);
     expect(cmds[0].light).toBe(1);
     expect(cmds[0].name).toBe("Warm White");
+  });
+});
+
+describe("pickerResultToHex", () => {
+  it("converts an HSV picker result to a hex swatch", () => {
+    expect(pickerResultToHex({ hsv: { h: 0, s: 100, v: 100 } })).toBe("#ff0000");
+    expect(pickerResultToHex({ hsv: { h: 120, s: 100, v: 100 } })).toBe("#00ff00");
+    expect(pickerResultToHex({ hsv: { h: 0, s: 0, v: 50 } })).toBe("#808080");
+  });
+
+  it("maps a single-channel RAW result to a grey brightness swatch", () => {
+    expect(pickerResultToHex({ raw: [1023] })).toBe("#ffffff");
+    expect(pickerResultToHex({ raw: [512] })).toBe("#808080");
+    expect(pickerResultToHex({ raw: [0] })).toBe("#000000");
+  });
+
+  it("returns null for empty or unknown results", () => {
+    expect(pickerResultToHex(null)).toBeNull();
+    expect(pickerResultToHex({})).toBeNull();
   });
 });
 
