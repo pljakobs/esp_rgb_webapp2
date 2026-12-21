@@ -60,9 +60,11 @@ export function hexToRaw(hex) {
 
 // One timeline block -> one firmware command entry.
 // Block shape (internal, stored in appData and sent as-is per light):
-//   { label, color, start, dur, trans }
-// `start` is UI-derived (cumulative); on the wire only `ramp` and the hold
-// matter, because the firmware queue is sequential.
+//   { label, color, from?, dir?, start, dur, trans }
+// `color` is the END point (firmware default); an explicit `from` start point
+// maps to `rawFrom` (from/to fade). `dir` 1 = reverse maps to the firmware
+// `direction` field (hue-rotation direction). `start` is UI-derived
+// (cumulative); on the wire only `ramp` and the hold matter.
 export function blockToCommand(block) {
   const cmd = {
     cmd: "fade",
@@ -70,6 +72,8 @@ export function blockToCommand(block) {
     ramp: Math.round((block.trans ?? 0) * 1000),
     queue: "back",
   };
+  if (block.from) cmd.rawFrom = hexToRaw(block.from);
+  if (block.dir === 1) cmd.direction = 1;
   if (block.label) cmd.name = block.label;
   return cmd;
 }
@@ -126,6 +130,8 @@ export function presetToCommands(preset, lightIndex) {
   const block = {
     label: preset.name,
     color: preset.color,
+    from: preset.from ?? null,
+    dir: preset.dir ?? 0,
     start: 0,
     dur: 0,
     trans: preset.fade ?? 0,

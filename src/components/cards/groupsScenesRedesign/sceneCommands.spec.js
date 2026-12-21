@@ -50,6 +50,28 @@ describe("blockToCommand", () => {
     const cmd = blockToCommand({ color: "#fff3d6", dur: 5 });
     expect(cmd.ramp).toBe(0);
   });
+
+  it("maps an explicit start point to rawFrom (from/to fade)", () => {
+    const cmd = blockToCommand({
+      color: "#00ff00",
+      from: "#ff0000",
+      dur: 5,
+      trans: 2,
+    });
+    expect(cmd.raw).toEqual({ r: 0, g: 255, b: 0, ww: 0, cw: 0 });
+    expect(cmd.rawFrom).toEqual({ r: 255, g: 0, b: 0, ww: 0, cw: 0 });
+  });
+
+  it("omits rawFrom when no start point is set", () => {
+    const cmd = blockToCommand({ color: "#00ff00", dur: 5 });
+    expect(cmd).not.toHaveProperty("rawFrom");
+  });
+
+  it("maps reverse direction to the firmware direction field", () => {
+    expect(blockToCommand({ color: "#00ff00", dir: 1, dur: 5 }).direction).toBe(1);
+    expect(blockToCommand({ color: "#00ff00", dir: 0, dur: 5 })).not.toHaveProperty("direction");
+    expect(blockToCommand({ color: "#00ff00", dur: 5 })).not.toHaveProperty("direction");
+  });
 });
 
 describe("trackToCmds", () => {

@@ -69,7 +69,7 @@
     </q-menu>
 
     <div class="row q-col-gutter-md">
-      <div class="col-12 col-xl-9">
+      <div class="col-12 col-lg-8 col-xl-9">
         <div class="timeline-scroll">
           <div class="tl-grid">
             <div></div>
@@ -165,7 +165,7 @@
         </div>
       </div>
 
-      <div class="col-12 col-xl-3">
+      <div class="col-12 col-lg-4 col-xl-3">
         <div v-if="sel">
           <div class="text-subtitle2">
             Block
@@ -184,7 +184,32 @@
             />
           </div>
           <div class="q-mt-md">
-            <div class="text-caption text-grey">Target color</div>
+            <div class="text-caption text-grey">
+              From color
+              <q-tooltip>
+                Explicit start point (from/to fade). Empty = fade from the
+                light's current color (firmware default).
+              </q-tooltip>
+            </div>
+            <q-input
+              :model-value="sel.b.from ?? ''"
+              dense
+              outlined
+              class="q-mt-xs"
+              placeholder="current color"
+              clearable
+              @update:model-value="setFrom($event)"
+            />
+            <div
+              v-if="sel.b.from"
+              class="picker q-mt-xs"
+              :style="{ background: sel.b.from }"
+            ></div>
+          </div>
+          <div class="q-mt-md">
+            <div class="text-caption text-grey">
+              To color (end point)
+            </div>
             <q-input
               v-model="sel.b.color"
               dense
@@ -197,6 +222,30 @@
               class="picker q-mt-xs"
               :style="{ background: sel.b.color }"
             ></div>
+          </div>
+          <div class="q-mt-md">
+            <div class="text-caption text-grey">
+              Direction
+              <q-tooltip>
+                Reverse flips the hue-rotation direction of the fade
+                (firmware `direction` field).
+              </q-tooltip>
+            </div>
+            <q-btn-toggle
+              :model-value="sel.b.dir ?? 0"
+              spread
+              dense
+              no-caps
+              class="q-mt-xs"
+              toggle-color="primary"
+              color="grey-8"
+              text-color="white"
+              :options="[
+                { label: 'Forward', value: 0 },
+                { label: 'Reverse', value: 1 },
+              ]"
+              @update:model-value="setDir($event)"
+            />
           </div>
           <div class="q-mt-md">
             <div class="text-caption text-grey">From Preset</div>
@@ -350,6 +399,8 @@ export default {
       t.blocks.push({
         label: "New",
         color: last?.color ?? "#fff3d6",
+        from: null,
+        dir: 0,
         start: 0,
         dur: 5,
         trans: 1,
@@ -476,6 +527,17 @@ export default {
       onEdited();
     };
 
+    const setFrom = (val) => {
+      if (!sel.value) return;
+      sel.value.b.from = val || null;
+      onEdited();
+    };
+    const setDir = (val) => {
+      if (!sel.value) return;
+      sel.value.b.dir = val;
+      onEdited();
+    };
+
     // Testing aid: show the firmware `cmds` entries generated for each track
     // below its lane, so the wire format is visible while authoring.
     const trackCmds = (t) => {
@@ -485,8 +547,12 @@ export default {
     const formatCmd = (c) => {
       const raw = c.raw;
       const target = `rgb(${raw.r},${raw.g},${raw.b})`;
+      const from = c.rawFrom
+        ? ` from rgb(${c.rawFrom.r},${c.rawFrom.g},${c.rawFrom.b})`
+        : "";
+      const dir = c.direction === 1 ? " dir:rev" : "";
       const light = c.light !== undefined ? ` light:${c.light}` : "";
-      return `${c.name ?? "?"}: ${target} ramp ${c.ramp}ms${light}`;
+      return `${c.name ?? "?"}: ${target}${from} ramp ${c.ramp}ms${dir}${light}`;
     };
 
     // Firmware queue ceiling per controller SoC (ESP32: 100, ESP8266: 20).
@@ -547,6 +613,8 @@ export default {
       drag,
       onBlockPointerDown,
       applyPreset,
+      setFrom,
+      setDir,
       onEdited,
       queueLimit,
       atQueueLimit,
@@ -567,13 +635,16 @@ export default {
   display: grid;
   grid-template-columns: 130px 1fr;
   gap: 10px;
-  min-width: 560px;
+  /* Fill the full available width; the per-second minimum only kicks in
+     when the container is too narrow to stay readable. */
+  width: 100%;
+  min-width: min(560px, 100%);
 }
 /* Very wide screens: give the timeline more room per second so long
    scenes stay readable instead of compressing into the column. */
 @media (min-width: 1920px) {
   .tl-grid {
-    min-width: 1100px;
+    min-width: min(1100px, 100%);
   }
 }
 .ruler {

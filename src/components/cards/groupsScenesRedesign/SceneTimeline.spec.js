@@ -90,6 +90,29 @@ describe("SceneTimeline block drag & drop", () => {
     wrapper.unmount();
   });
 
+  it("edits from-color and direction on the selected block", async () => {
+    const scene = makeScene();
+    const wrapper = timeline(scene);
+
+    wrapper.vm.selectBlock("led-tr:1", 0);
+    wrapper.vm.setFrom("#123456");
+    wrapper.vm.setDir(1);
+
+    const b = scene.tracks[0].blocks[0];
+    expect(b.from).toBe("#123456");
+    expect(b.dir).toBe(1);
+    // The cmd chip reflects the from/to fade and reverse direction.
+    await wrapper.vm.$nextTick();
+    const chip = wrapper.findAll(".cmd-chip")[0].text();
+    expect(chip).toContain("from rgb(18,52,86)");
+    expect(chip).toContain("dir:rev");
+
+    // Clearing the from color removes rawFrom again.
+    wrapper.vm.setFrom("");
+    expect(scene.tracks[0].blocks[0].from).toBe(null);
+    wrapper.unmount();
+  });
+
   it("shows the generated firmware cmds below each track", () => {
     const scene = makeScene();
     const wrapper = timeline(scene);
