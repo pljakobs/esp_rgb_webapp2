@@ -155,6 +155,15 @@ export function useGroupsScenesData() {
   async function load() {
     loading.value = true;
     error.value = null;
+    // The store may still be loading on first mount; wait for it so we don't
+    // silently render an empty controller list.
+    if (!controllersStore.data?.length) {
+      try {
+        await controllersStore.fetchData();
+      } catch (e) {
+        console.warn("groupsScenes: controller list unavailable:", e.message);
+      }
+    }
     const hosts = controllersStore.data ?? [];
     const results = await Promise.all(
       hosts.map(async (host) => {
@@ -211,7 +220,8 @@ export function useGroupsScenesData() {
   // The current controller's /info payload (for the advanced color picker).
   const currentInfo = computed(() => infoStore.data);
 
-  // Reload when the controller list changes (WS new_host/removed_host).
+  // Reload when the controller list changes (WS new_host/removed_host) or
+  // when a host comes online after the initial load.
   watch(
     () => (controllersStore.data ?? []).map((c) => `${c.id}:${c.online}`).join(","),
     () => load(),
