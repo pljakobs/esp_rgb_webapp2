@@ -167,10 +167,12 @@
       </div>
 
       <!-- Sliding right sidebar: overlays the timeline on wide screens,
-           docks below it on narrow ones (a right-positioned dialog would
-           not fit on small screens). -->
+           slides in as a fixed right pane on narrow ones (a
+           right-positioned dialog would not fit on small screens). -->
       <transition name="sidebar-slide">
         <div v-if="editorOpen && sel" class="block-editor">
+          <div class="editor-backdrop" @click="editorOpen = false"></div>
+          <q-card class="editor-pane">
           <div class="row items-center">
             <div class="text-subtitle2">
               Block
@@ -414,6 +416,7 @@
             </q-btn>
           </div>
           </div>
+          </q-card>
         </div>
       </transition>
     </div>
@@ -778,21 +781,28 @@ const emit = defineEmits(["back"]);
 .timeline-root {
   position: relative;
 }
-/* Sliding right sidebar for the block editor. */
+/* Sliding right sidebar for the block editor. The wrapper is the modal
+   layer (backdrop + pane); the pane itself is an opaque q-card. */
 .block-editor {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+}
+.editor-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+}
+.editor-pane {
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
   width: min(420px, 100%);
-  z-index: 10;
   display: flex;
   flex-direction: column;
-  background-color: var(--q);
-  border: 1px solid rgba(128, 128, 128, 0.4);
   border-radius: 8px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  padding: 12px;
 }
 .editor-body {
   flex: 1;
@@ -807,17 +817,16 @@ const emit = defineEmits(["back"]);
 .sidebar-slide-leave-to {
   transform: translateX(100%);
 }
-/* Narrow screens: the editor slides in as a full-width right pane over
-   the whole viewport (the timeline column is too narrow to host it). */
+/* Narrow screens: the editor slides in over the whole viewport (the
+   timeline column is too narrow to host it). */
 @media (max-width: 600px) {
   .block-editor {
     position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
+    z-index: 3000; /* above q-layout drawers */
+  }
+  .editor-pane {
     width: min(420px, 92vw);
     border-radius: 0;
-    z-index: 3000; /* above q-layout drawers */
   }
 }
 .timeline-scroll {
