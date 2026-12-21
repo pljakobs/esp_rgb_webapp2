@@ -16,8 +16,43 @@
         <q-btn flat dense label="Cancel" @click="newGroup = null" />
       </div>
       <div class="text-caption text-grey q-mt-sm">
-        Membership is derived from the lights on each controller; add lights to
-        a controller first, then save the group.
+        Pick the lights that belong to this group. Membership is stored as the
+        controllers owning those lights.
+      </div>
+      <div v-if="!controllers.length" class="text-caption text-grey q-mt-sm">
+        No controllers with lights available — check the Controllers tab.
+      </div>
+      <div v-for="c in controllers" :key="c.id" class="q-mt-sm">
+        <div class="row items-center text-caption text-grey">
+          {{ c.name }}
+          <span class="text-caption">({{ c.version }})</span>
+          <q-badge
+            :color="c.online ? 'positive' : 'grey'"
+            class="q-ml-sm"
+            rounded
+          />
+        </div>
+        <div class="row q-gutter-sm q-mt-xs">
+          <div
+            v-for="l in c.lights"
+            :key="l.name"
+            class="row items-center q-px-sm q-py-xs rounded-borders light-chip selectable"
+            :class="{ selected: newGroup.lights.includes(l.name) }"
+            @click="toggleLight(l.name)"
+          >
+            <span
+              class="swatch q-mx-sm"
+              :style="{ background: l.color }"
+            ></span>
+            {{ l.name }}
+            <svgIcon
+              v-if="newGroup.lights.includes(l.name)"
+              name="check"
+              size="16px"
+              class="q-ml-xs"
+            />
+          </div>
+        </div>
       </div>
     </div>
     <div class="row q-col-gutter-md">
@@ -102,6 +137,14 @@ export default {
       newGroup.value = { id: "", name: "New Group", lights: [] };
     };
 
+    const toggleLight = (name) => {
+      if (!newGroup.value) return;
+      const lights = newGroup.value.lights;
+      const i = lights.indexOf(name);
+      if (i >= 0) lights.splice(i, 1);
+      else lights.push(name);
+    };
+
     const saveNewGroup = async () => {
       const g = newGroup.value;
       if (!g) return;
@@ -116,7 +159,7 @@ export default {
 
     load();
 
-    return { controllers, groups, lightColor, newGroup, startNewGroup, saveNewGroup };
+    return { controllers, groups, lightColor, newGroup, startNewGroup, toggleLight, saveNewGroup };
   },
 };
 </script>
@@ -132,6 +175,13 @@ export default {
 .light-chip {
   border: 1px solid rgba(128, 128, 128, 0.3);
   cursor: grab;
+}
+.light-chip.selectable {
+  cursor: pointer;
+}
+.light-chip.selected {
+  border-color: #4f8cff;
+  background: rgba(79, 140, 255, 0.12);
 }
 .group-box {
   border: 1px dashed #4f8cff;
