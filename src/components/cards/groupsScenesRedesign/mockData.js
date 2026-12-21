@@ -7,6 +7,7 @@ export const mockControllers = [
     id: "led-tr",
     name: "led-tr",
     version: "5.1",
+    soc: "esp32",
     addr: "192.168.29.224",
     online: true,
     syncStatus: "synchronized", // synchronized | stale | offline
@@ -20,6 +21,7 @@ export const mockControllers = [
     id: "living-rgbww",
     name: "living-rgbww",
     version: "5.0",
+    soc: "esp32",
     addr: "192.168.29.225",
     online: true,
     syncStatus: "stale",
@@ -29,6 +31,7 @@ export const mockControllers = [
     id: "facade-1",
     name: "facade-1",
     version: "5.1",
+    soc: "esp8266",
     addr: "192.168.29.226",
     online: false,
     syncStatus: "offline",

@@ -67,7 +67,7 @@
                     active: playing && playhead >= b.start && playhead < b.start + b.dur,
                   }"
                   :style="{ background: b.color, left: pct(b.start), width: pct(b.dur) }"
-                  @click="sel = { light: t.light, i, b }"
+                  @click="selectBlock(t.light, i)"
                 >
                   <div
                     v-if="b.trans"
@@ -84,6 +84,25 @@
                   class="playhead"
                   :style="{ left: pct(playhead) }"
                 ></div>
+                <q-btn
+                  flat
+                  dense
+                  size="sm"
+                  class="add-block-btn"
+                  :disable="atQueueLimit(t)"
+                  @click="addBlock(t.light)"
+                >
+                  <template v-slot:default>
+                    <svgIcon name="add" size="16px" />
+                  </template>
+                  <q-tooltip>
+                    {{
+                      atQueueLimit(t)
+                        ? "Queue limit reached (" + queueLimit(t) + " blocks)"
+                        : "Add block to this track"
+                    }}
+                  </q-tooltip>
+                </q-btn>
               </div>
             </template>
           </div>
@@ -97,14 +116,35 @@
       <div class="col-12 col-xl-3">
         <div v-if="sel">
           <div class="text-subtitle2">
-            Setting
+            Block
             <q-badge outline color="grey">
               {{ sel.light }} · pos {{ sel.i + 1 }}
             </q-badge>
           </div>
           <div class="q-mt-md">
+            <div class="text-caption text-grey">Label</div>
+            <q-input
+              v-model="sel.b.label"
+              dense
+              outlined
+              class="q-mt-xs"
+              @update:model-value="onEdited"
+            />
+          </div>
+          <div class="q-mt-md">
             <div class="text-caption text-grey">Target color</div>
-            <div class="picker q-mt-xs" :style="{ background: sel.b.color }"></div>
+            <q-input
+              v-model="sel.b.color"
+              dense
+              outlined
+              class="q-mt-xs"
+              placeholder="#rrggbb"
+              @update:model-value="onEdited"
+            />
+            <div
+              class="picker q-mt-xs"
+              :style="{ background: sel.b.color }"
+            ></div>
           </div>
           <div class="q-mt-md">
             <div class="text-caption text-grey">From Preset</div>
@@ -115,24 +155,72 @@
                 :color="p.color"
                 clickable
                 class="preset-swatch"
+                @click="applyPreset(p)"
               >
                 <q-tooltip>{{ p.name }}</q-tooltip>
               </q-badge>
             </div>
           </div>
           <div class="q-mt-md">
-            <div class="text-caption text-grey">Timing</div>
-            <div class="text-body2">
-              starts at {{ sel.b.start }}s · holds {{ sel.b.dur }}s
-            </div>
+            <div class="text-caption text-grey">Hold (s)</div>
+            <q-input
+              v-model.number="sel.b.dur"
+              type="number"
+              min="0"
+              dense
+              outlined
+              class="q-mt-xs"
+              @update:model-value="onEdited"
+            />
           </div>
           <div class="q-mt-md">
-            <div class="text-caption text-grey">Transition</div>
-            <div class="text-body2">fade {{ sel.b.trans || 0 }}s</div>
+            <div class="text-caption text-grey">Fade in (s)</div>
+            <q-input
+              v-model.number="sel.b.trans"
+              type="number"
+              min="0"
+              dense
+              outlined
+              class="q-mt-xs"
+              @update:model-value="onEdited"
+            />
+          </div>
+          <div class="q-mt-md row q-gutter-sm">
+            <q-btn
+              flat
+              dense
+              color="negative"
+              :disable="sel.i === 0"
+              @click="moveBlock(-1)"
+            >
+              <template v-slot:default>
+                <svgIcon name="arrow_drop_down" size="16px" class="rotate-90" />
+                <span class="q-ml-xs">Earlier</span>
+              </template>
+            </q-btn>
+            <q-btn flat dense @click="moveBlock(1)">
+              <template v-slot:default>
+                <svgIcon name="arrow_drop_down" size="16px" class="-rotate-90" />
+                <span class="q-ml-xs">Later</span>
+              </template>
+            </q-btn>
+            <q-btn
+              flat
+              dense
+              color="negative"
+              class="q-ml-auto"
+              @click="removeBlock"
+            >
+              <template v-slot:default>
+                <svgIcon name="delete" size="16px" />
+                <span class="q-ml-xs">Delete</span>
+              </template>
+            </q-btn>
           </div>
         </div>
         <div v-else class="text-body2 text-grey">
-          Click a setting block to edit its color, preset, and transition.
+          Click a block to edit its label, color, hold, and fade — or use the
+          + button on a track to add a block.
         </div>
       </div>
     </div>
@@ -141,7 +229,13 @@
 
 <script>
 import { ref, computed, onUnmounted } from "vue";
-import { mockPresets, lightColor, sceneDuration } from "./mockData";
+import { mockPresets, mockControllers, lightColor, sceneDuration } from "./mockData";
+import {
+  recomputeStarts,
+  trackDuration,
+  resolveLight,
+  queueLimitFor,
+} from "./sceneCommands";
 
 export default {
   name: "SceneTimeline",
@@ -161,6 +255,73 @@ export default {
     });
     const pct = (sec) =>
       (duration.value ? (sec / duration.value) * 100 : 0) + "%";
+
+    const trackOf = (lightName) =>
+      props.scene.tracks.find((t) => t.light === lightName);
+
+    // Edits mutate the scene's tracks in place (prototype store = mockScenes),
+    // then block starts are recomputed from cumulative fade+hold so the ruler
+    // stays consistent — the wire format has no absolute timestamps.
+    const onEdited = () => {
+      if (!sel.value) return;
+      const t = trackOf(sel.value.light);
+      if (t) t.blocks = recomputeStarts(t);
+      sel.value = sel.value && trackOf(sel.value.light)
+        ? { light: sel.value.light, i: sel.value.i, b: trackOf(sel.value.light).blocks[sel.value.i] }
+        : null;
+    };
+
+    const selectBlock = (lightName, i) => {
+      const t = trackOf(lightName);
+      sel.value = { light: lightName, i, b: t.blocks[i] };
+    };
+
+    const addBlock = (lightName) => {
+      const t = trackOf(lightName);
+      if (!t || atQueueLimit(t)) return;
+      const last = t.blocks[t.blocks.length - 1];
+      t.blocks.push({
+        label: "New",
+        color: last?.color ?? "#fff3d6",
+        start: 0,
+        dur: 5,
+        trans: 1,
+      });
+      t.blocks = recomputeStarts(t);
+      selectBlock(lightName, t.blocks.length - 1);
+    };
+
+    const removeBlock = () => {
+      if (!sel.value) return;
+      const t = trackOf(sel.value.light);
+      t.blocks.splice(sel.value.i, 1);
+      t.blocks = recomputeStarts(t);
+      sel.value = null;
+    };
+
+    const moveBlock = (dir) => {
+      if (!sel.value) return;
+      const t = trackOf(sel.value.light);
+      const j = sel.value.i + dir;
+      if (j < 0 || j >= t.blocks.length) return;
+      const [b] = t.blocks.splice(sel.value.i, 1);
+      t.blocks.splice(j, 0, b);
+      t.blocks = recomputeStarts(t);
+      selectBlock(sel.value.light, j);
+    };
+
+    const applyPreset = (p) => {
+      if (!sel.value) return;
+      sel.value.b.color = p.color;
+      onEdited();
+    };
+
+    // Firmware queue ceiling per controller SoC (ESP32: 100, ESP8266: 20).
+    const queueLimit = (t) => {
+      const resolved = resolveLight(t.light, mockControllers);
+      return queueLimitFor(resolved?.controller);
+    };
+    const atQueueLimit = (t) => t.blocks.length >= queueLimit(t);
 
     const playhead = ref(0);
     const playing = ref(false);
@@ -200,6 +361,15 @@ export default {
       togglePlay,
       stopPlay,
       lightColor,
+      selectBlock,
+      addBlock,
+      removeBlock,
+      moveBlock,
+      applyPreset,
+      onEdited,
+      queueLimit,
+      atQueueLimit,
+      trackDuration,
     };
   },
 };
@@ -290,6 +460,17 @@ export default {
   height: 100%;
   background: linear-gradient(90deg, rgba(0, 0, 0, 0.45), transparent);
   pointer-events: none;
+}
+.add-block-btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.55;
+  z-index: 4;
+}
+.add-block-btn:hover {
+  opacity: 1;
 }
 .playhead {
   position: absolute;

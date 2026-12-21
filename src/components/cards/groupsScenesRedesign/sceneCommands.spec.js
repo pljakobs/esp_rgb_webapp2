@@ -1,0 +1,147 @@
+import { describe, it, expect } from "vitest";
+import {
+  resolveLight,
+  blockToCommand,
+  trackToCmds,
+  sceneToControllerPayloads,
+  recomputeStarts,
+  trackDuration,
+  presetToCommands,
+  queueLimitFor,
+  QUEUE_LIMITS,
+} from "./sceneCommands";
+import { mockControllers, mockScenes } from "./mockData";
+
+describe("resolveLight", () => {
+  it("resolves a 5.1 virtual light to controller + index", () => {
+    const r = resolveLight("Counter", mockControllers);
+    expect(r.controller.id).toBe("led-tr");
+    expect(r.lightIndex).toBe(1);
+  });
+
+  it("resolves the single light of a 5.0 controller", () => {
+    const r = resolveLight("Main", mockControllers);
+    expect(r.controller.id).toBe("living-rgbww");
+    expect(r.lightIndex).toBe(0);
+  });
+
+  it("returns null for an unknown light name", () => {
+    expect(resolveLight("Nope", mockControllers)).toBeNull();
+  });
+});
+
+describe("blockToCommand", () => {
+  it("maps a block to a fade command with ramp in ms", () => {
+    const cmd = blockToCommand({
+      label: "Dim",
+      color: "#ffb26b",
+      start: 10,
+      dur: 10,
+      trans: 3,
+    });
+    expect(cmd.cmd).toBe("fade");
+    expect(cmd.ramp).toBe(3000);
+    expect(cmd.queue).toBe("back");
+    expect(cmd.name).toBe("Dim");
+    expect(cmd.raw).toEqual({ r: 255, g: 178, b: 107, ww: 0, cw: 0 });
+  });
+
+  it("treats a missing fade as instant", () => {
+    const cmd = blockToCommand({ color: "#fff3d6", dur: 5 });
+    expect(cmd.ramp).toBe(0);
+  });
+});
+
+describe("trackToCmds", () => {
+  it("emits one command per block, tagged with the light index", () => {
+    const track = {
+      light: "Ceiling",
+      blocks: [
+        { label: "Warm", color: "#ffb26b", start: 0, dur: 10, trans: 0 },
+        { label: "Dim", color: "#8a5a2e", start: 10, dur: 10, trans: 3 },
+      ],
+    };
+    const cmds = trackToCmds(track, 0);
+    expect(cmds).toHaveLength(2);
+    expect(cmds.every((c) => c.light === 0)).toBe(true);
+    expect(cmds.map((c) => c.ramp)).toEqual([0, 3000]);
+  });
+
+  it("omits the light field for the implicit single light", () => {
+    const track = { light: "Main", blocks: [{ color: "#e8a0ff", dur: 5 }] };
+    const cmds = trackToCmds(track, -1);
+    expect(cmds[0]).not.toHaveProperty("light");
+  });
+});
+
+describe("sceneToControllerPayloads", () => {
+  it("groups tracks by controller and concatenates their batches", () => {
+    const payloads = sceneToControllerPayloads(mockScenes[0], mockControllers);
+    expect(Object.keys(payloads)).toEqual(["led-tr"]);
+    // Ceiling (2 blocks) + Counter (2) + Window (1) = 5 commands
+    expect(payloads["led-tr"].cmds).toHaveLength(5);
+    expect(payloads["led-tr"].addr).toBe("192.168.29.224");
+    const lights = payloads["led-tr"].cmds.map((c) => c.light);
+    expect(lights).toEqual([0, 0, 1, 1, 2]);
+  });
+
+  it("skips tracks whose light cannot be resolved", () => {
+    const scene = {
+      tracks: [
+        { light: "Ghost", blocks: [{ color: "#000000", dur: 1 }] },
+        {
+          light: "Main",
+          blocks: [{ color: "#e8a0ff", dur: 1 }],
+        },
+      ],
+    };
+    const payloads = sceneToControllerPayloads(scene, mockControllers);
+    expect(Object.keys(payloads)).toEqual(["living-rgbww"]);
+  });
+});
+
+describe("recomputeStarts", () => {
+  it("derives starts from cumulative fade+hold", () => {
+    const track = {
+      blocks: [
+        { start: 99, dur: 10, trans: 0 },
+        { start: 99, dur: 10, trans: 3 },
+        { start: 99, dur: 5, trans: 2 },
+      ],
+    };
+    const out = recomputeStarts(track);
+    expect(out.map((b) => b.start)).toEqual([0, 10, 23]);
+  });
+
+  it("trackDuration sums fade+hold across blocks", () => {
+    expect(
+      trackDuration({
+        blocks: [
+          { dur: 10, trans: 0 },
+          { dur: 10, trans: 3 },
+        ],
+      }),
+    ).toBe(23);
+  });
+});
+
+describe("presetToCommands", () => {
+  it("a preset is a single-block command series", () => {
+    const cmds = presetToCommands(
+      { name: "Warm White", color: "#fff3d6", fade: 2 },
+      1,
+    );
+    expect(cmds).toHaveLength(1);
+    expect(cmds[0].ramp).toBe(2000);
+    expect(cmds[0].light).toBe(1);
+    expect(cmds[0].name).toBe("Warm White");
+  });
+});
+
+describe("queue limits", () => {
+  it("ESP32 allows 100, ESP8266 only 20", () => {
+    expect(queueLimitFor({ soc: "esp32" })).toBe(QUEUE_LIMITS.esp32);
+    expect(queueLimitFor({ soc: "esp8266" })).toBe(20);
+    expect(queueLimitFor(undefined)).toBe(QUEUE_LIMITS.esp32);
+  });
+});
