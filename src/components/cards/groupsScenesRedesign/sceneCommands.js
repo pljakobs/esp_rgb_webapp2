@@ -124,13 +124,19 @@ export function trackDuration(track) {
   return track.blocks.reduce((sum, b) => sum + b.dur, 0);
 }
 
+// The timeline ends where the longest track ends; shorter tracks hold their
+// last color until then (a light without a new command keeps its setting).
+export function sceneEnd(scene) {
+  return scene.tracks.reduce((max, t) => Math.max(max, trackDuration(t)), 0);
+}
+
 // A light without a new command keeps its last setting, so the last block of
 // a track is open-ended: it visually extends to the end of the timeline.
-export function blockEnd(track, i) {
+export function blockEnd(track, i, sceneEndSec) {
   const b = track.blocks[i];
   if (!b) return 0;
   if (i < track.blocks.length - 1) return b.start + b.dur;
-  return Math.max(b.start + b.dur, trackDuration(track));
+  return Math.max(b.start + b.dur, sceneEndSec ?? trackDuration(track));
 }
 
 // Presets use the same internal format: a preset is a single-block "scene"

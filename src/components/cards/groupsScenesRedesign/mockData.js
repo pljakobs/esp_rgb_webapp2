@@ -1,3 +1,5 @@
+import { reactive } from "vue";
+
 // Mock data for the groups & scenes redesign prototype (#361).
 // Deliberately shows both firmware shapes: a 5.1 controller with multiple
 // virtual lights and a 5.0 controller with a single light (arch doc Q10).
@@ -55,7 +57,7 @@ export const mockGroups = [
   },
 ];
 
-export const mockScenes = [
+export const mockScenes = reactive([
   {
     id: "dinner",
     name: "Dinner",
@@ -121,7 +123,7 @@ export const mockScenes = [
       },
     ],
   },
-];
+]);
 
 export const mockPresets = [
   { name: "Warm White", color: "#fff3d6", favorite: true },

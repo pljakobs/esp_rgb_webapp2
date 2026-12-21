@@ -1,7 +1,7 @@
 <template>
   <div>
     <div class="row items-center q-gutter-sm q-mb-md">
-      <q-btn flat dense @click="$emit('back')">
+      <q-btn flat dense @click="emit('back')">
         <template v-slot:default>
           <svgIcon name="arrow_drop_down" size="18px" class="rotate-90" />
           <span class="q-ml-sm">Back</span>
@@ -107,7 +107,7 @@
                     dragging: drag && drag.light === t.light && drag.i === i,
                     'open-end': i === t.blocks.length - 1,
                   }"
-                  :style="{ background: b.color, left: pct(b.start), width: pct(blockEnd(t, i) - b.start) }"
+                  :style="{ background: b.color, left: pct(b.start), width: pct(blockEnd(t, i, duration) - b.start) }"
                   @click="selectBlock(t.light, i)"
                   @pointerdown="onBlockPointerDown($event, t.light, i)"
                   @contextmenu.prevent="openBlockMenu($event, t.light, i)"
@@ -345,30 +345,27 @@
   </div>
 </template>
 
-<script>
+<script setup>
 import { ref, computed, onUnmounted } from "vue";
-import { mockPresets, mockControllers, lightColor, sceneDuration } from "./mockData";
+import { mockPresets, mockControllers, lightColor } from "./mockData";
 import {
   recomputeStarts,
-  trackDuration,
+  sceneEnd,
   blockEnd,
   resolveLight,
   queueLimitFor,
   trackToCmds,
 } from "./sceneCommands";
 
-export default {
-  name: "SceneTimeline",
-  props: {
-    scene: { type: Object, required: true },
-  },
-  emits: ["back"],
-  setup(props) {
+const props = defineProps({
+  scene: { type: Object, required: true },
+});
+const emit = defineEmits(["back"]);
     const sel = ref(null);
     const editorOpen = ref(false);
     const presets = mockPresets;
 
-    const duration = computed(() => sceneDuration(props.scene));
+    const duration = computed(() => sceneEnd(props.scene));
     const rulerTicks = computed(() => {
       const ticks = [];
       for (let s = 0; s <= duration.value; s += 5) ticks.push(s);
@@ -411,7 +408,8 @@ export default {
         dur: 5,
         trans: 1,
       });
-      t.blocks = recomputeStarts(t);
+      // Rebind the track's blocks so the prop-driven render sees the change.
+      Object.assign(t, { blocks: recomputeStarts(t) });
       selectBlock(lightName, t.blocks.length - 1);
     };
 
@@ -597,43 +595,6 @@ export default {
     };
     onUnmounted(() => clearInterval(timer));
 
-    return {
-      sel,
-      editorOpen,
-      presets,
-      duration,
-      rulerTicks,
-      pct,
-      playhead,
-      playing,
-      togglePlay,
-      stopPlay,
-      lightColor,
-      selectBlock,
-      addBlock,
-      removeBlock,
-      deleteBlockAt,
-      moveBlock,
-      blockMenu,
-      blockMenuSel,
-      openBlockMenu,
-      menuDelete,
-      lastIndexOfTrack,
-      drag,
-      onBlockPointerDown,
-      applyPreset,
-      setFrom,
-      setDir,
-      onEdited,
-      queueLimit,
-      atQueueLimit,
-      trackDuration,
-      blockEnd,
-      trackCmds,
-      formatCmd,
-    };
-  },
-};
 </script>
 
 <style scoped>

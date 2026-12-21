@@ -1,4 +1,5 @@
 import { mount } from "@vue/test-utils";
+import { reactive } from "vue";
 import SceneTimeline from "./SceneTimeline.vue";
 import { describe, it, expect, vi } from "vitest";
 
@@ -12,7 +13,9 @@ function timeline(scene) {
 }
 
 function makeScene() {
-  return {
+  // Reactive like the real store (mockScenes): computed durations must
+  // re-evaluate when blocks are added or edited.
+  return reactive({
     name: "test",
     transition: 2,
     tracks: [
@@ -25,7 +28,7 @@ function makeScene() {
         ],
       },
     ],
-  };
+  });
 }
 
 // jsdom has no layout: give the lane a fixed width so midpoint math works.
@@ -177,6 +180,32 @@ describe("SceneTimeline block drag & drop", () => {
     expect(blocks[2].classes()).toContain("open-end");
     // The open-end block shows its hold state.
     expect(blocks[2].text()).toContain("holds");
+    wrapper.unmount();
+  });
+
+  it("extends shorter tracks to the new timeline end when a block is added", async () => {
+    const scene = makeScene();
+    scene.tracks.push({
+      light: "Window",
+      blocks: [{ label: "x", color: "#ffffff", start: 0, dur: 5, trans: 0 }],
+    });
+    const wrapper = timeline(scene);
+
+    // Before: the shorter track's last block ends at the scene end (30s).
+    const before = wrapper.findAll(".block");
+    expect(before[3].element.style.width).toBe("100%");
+
+    // Adding a block to the longer track pushes the timeline end to 35s.
+    wrapper.vm.addBlock("led-tr:1");
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.duration).toBe(35);
+
+    // The shorter track's open end now extends to the new end: the block is
+    // 5s long starting at 0, but holds until the scene end (35s), so its
+    // rendered width is (blockEnd - start)/duration = 35/35 = 100%.
+    // (The new block on track 1 sorts after it in the DOM.)
+    const after = wrapper.findAll(".block");
+    expect(after[4].element.style.width).toBe("100%");
     wrapper.unmount();
   });
 

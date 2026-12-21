@@ -6,6 +6,7 @@ import {
   sceneToControllerPayloads,
   recomputeStarts,
   trackDuration,
+  sceneEnd,
   blockEnd,
   presetToCommands,
   queueLimitFor,
@@ -166,6 +167,20 @@ describe("recomputeStarts", () => {
       blocks: [{ start: 0, dur: 25, trans: 0 }],
     };
     expect(blockEnd(longer, 0)).toBe(25);
+    // With an explicit scene end (longer than this track), the open end
+    // extends to the scene end instead of the track end.
+    expect(blockEnd(track, 1, 30)).toBe(30);
+  });
+
+  it("sceneEnd is the longest track duration", () => {
+    expect(
+      sceneEnd({
+        tracks: [
+          { blocks: [{ dur: 10, trans: 0 }] },
+          { blocks: [{ dur: 25, trans: 0 }, { dur: 5, trans: 0 }] },
+        ],
+      }),
+    ).toBe(30);
   });
 
   it("trackDuration sums hold across blocks", () => {
