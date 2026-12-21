@@ -72,7 +72,7 @@ export function toPrototypeController(host, loaded) {
     version: loaded.version ?? "",
     soc: loaded.soc,
     addr: host.ip_address,
-    online: Boolean(host.online),
+    online: true,
     lights,
     info: loaded.info,
   };
@@ -167,8 +167,10 @@ export function useGroupsScenesData() {
     const hosts = controllersStore.data ?? [];
     const results = await Promise.all(
       hosts.map(async (host) => {
-        if (!host.online || !host.ip_address) return null;
+        if (!host.ip_address) return null;
         try {
+          // Host entries carry no `online` flag; reachability is decided by
+          // the getInfo probe inside loadControllerLights.
           return toPrototypeController(host, await loadControllerLights(host));
         } catch (e) {
           console.warn(`groupsScenes: lights unavailable for ${host.hostname}:`, e.message);
@@ -223,7 +225,7 @@ export function useGroupsScenesData() {
   // Reload when the controller list changes (WS new_host/removed_host) or
   // when a host comes online after the initial load.
   watch(
-    () => (controllersStore.data ?? []).map((c) => `${c.id}:${c.online}`).join(","),
+    () => (controllersStore.data ?? []).map((c) => `${c.id}:${c.ip_address}`).join(","),
     () => load(),
   );
 
