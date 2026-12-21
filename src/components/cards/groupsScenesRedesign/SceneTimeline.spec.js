@@ -90,6 +90,17 @@ describe("SceneTimeline block drag & drop", () => {
     wrapper.unmount();
   });
 
+  it("shows the generated firmware cmds below each track", () => {
+    const scene = makeScene();
+    const wrapper = timeline(scene);
+
+    const chips = wrapper.findAll(".cmd-chip");
+    expect(chips).toHaveLength(3);
+    expect(chips[0].text()).toContain("a: rgb(255,0,0) ramp 1000ms");
+    expect(chips[2].text()).toContain("c: rgb(0,0,255) ramp 1000ms");
+    wrapper.unmount();
+  });
+
   it("keeps the selection following the dragged block", () => {
     const scene = makeScene();
     const wrapper = timeline(scene);

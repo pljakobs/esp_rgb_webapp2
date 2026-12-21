@@ -50,6 +50,7 @@
                 <span class="swatch" :style="{ background: lightColor(t.light) }"></span>
                 {{ t.light }}
               </div>
+              <div>
               <div class="lane">
                 <div
                   v-for="s in rulerTicks"
@@ -105,6 +106,16 @@
                     </q-tooltip>
                   </template>
                 </q-btn>
+              </div>
+              <div class="cmd-preview">
+                <code
+                  v-for="(c, ci) in trackCmds(t)"
+                  :key="ci"
+                  class="cmd-chip"
+                  :class="{ selected: sel && sel.light === t.light && sel.i === ci }"
+                  @click="selectBlock(t.light, ci)"
+                >{{ formatCmd(c) }}</code>
+              </div>
               </div>
             </template>
           </div>
@@ -237,6 +248,7 @@ import {
   trackDuration,
   resolveLight,
   queueLimitFor,
+  trackToCmds,
 } from "./sceneCommands";
 
 export default {
@@ -380,6 +392,19 @@ export default {
       onEdited();
     };
 
+    // Testing aid: show the firmware `cmds` entries generated for each track
+    // below its lane, so the wire format is visible while authoring.
+    const trackCmds = (t) => {
+      const resolved = resolveLight(t.light, mockControllers);
+      return trackToCmds(t, resolved?.lightIndex ?? -1);
+    };
+    const formatCmd = (c) => {
+      const raw = c.raw;
+      const target = `rgb(${raw.r},${raw.g},${raw.b})`;
+      const light = c.light !== undefined ? ` light:${c.light}` : "";
+      return `${c.name ?? "?"}: ${target} ramp ${c.ramp}ms${light}`;
+    };
+
     // Firmware queue ceiling per controller SoC (ESP32: 100, ESP8266: 20).
     const queueLimit = (t) => {
       const resolved = resolveLight(t.light, mockControllers);
@@ -436,6 +461,8 @@ export default {
       queueLimit,
       atQueueLimit,
       trackDuration,
+      trackCmds,
+      formatCmd,
     };
   },
 };
@@ -484,7 +511,26 @@ export default {
 .lane {
   position: relative;
   height: 60px;
+}
+.cmd-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 0 8px;
   border-bottom: 1px solid rgba(128, 128, 128, 0.3);
+}
+.cmd-chip {
+  font-size: 10px;
+  line-height: 1.4;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  background: rgba(128, 128, 128, 0.12);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cmd-chip.selected {
+  outline: 2px solid #4f8cff;
 }
 .gridline {
   position: absolute;
