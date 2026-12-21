@@ -65,9 +65,11 @@
                     selected:
                       sel && sel.light === t.light && sel.i === i,
                     active: playing && playhead >= b.start && playhead < b.start + b.dur,
+                    dragging: drag && drag.light === t.light && drag.i === i,
                   }"
                   :style="{ background: b.color, left: pct(b.start), width: pct(b.dur) }"
                   @click="selectBlock(t.light, i)"
+                  @pointerdown="onBlockPointerDown($event, t.light, i)"
                 >
                   <div
                     v-if="b.trans"
@@ -310,6 +312,68 @@ export default {
       selectBlock(sel.value.light, j);
     };
 
+    // Drag & drop reordering within one track, video-timeline style:
+    // press a block, move past a threshold, then the block swaps with the
+    // neighbour whose midpoint it crosses. Sequence order is what matters
+    // (starts are recomputed), so swapping neighbours is enough.
+    const drag = ref(null);
+    const DRAG_THRESHOLD_PX = 6;
+
+    const onBlockPointerDown = (ev, lightName, i) => {
+      if (ev.button !== 0) return;
+      const lane = ev.currentTarget.parentElement;
+      drag.value = {
+        light: lightName,
+        i,
+        startX: ev.clientX,
+        lane,
+        moved: false,
+      };
+      lane.setPointerCapture(ev.pointerId);
+      lane.addEventListener("pointermove", onDragMove);
+      lane.addEventListener("pointerup", onDragEnd, { once: true });
+      lane.addEventListener("pointercancel", onDragEnd, { once: true });
+    };
+
+    const onDragMove = (ev) => {
+      const d = drag.value;
+      if (!d) return;
+      if (!d.moved) {
+        if (Math.abs(ev.clientX - d.startX) < DRAG_THRESHOLD_PX) return;
+        d.moved = true;
+      }
+      const t = trackOf(d.light);
+      const blocks = t.blocks;
+      if (blocks.length < 2) return;
+      const rect = d.lane.getBoundingClientRect();
+      const x = ev.clientX - rect.left;
+      const midpoints = blocks.map((b) => ((b.start + b.dur / 2) / duration.value) * rect.width);
+      let j = d.i;
+      while (j > 0 && x < midpoints[j - 1]) j--;
+      while (j < blocks.length - 1 && x > midpoints[j + 1]) j++;
+      if (j !== d.i) {
+        const [b] = blocks.splice(d.i, 1);
+        blocks.splice(j, 0, b);
+        // recomputeStarts returns a new array; rebind the track before
+        // re-reading it so the next pointermove sees the updated blocks.
+        t.blocks = recomputeStarts(t);
+        d.i = j;
+        if (sel.value && sel.value.light === d.light) {
+          sel.value = { light: d.light, i: j, b: t.blocks[j] };
+        }
+      }
+    };
+
+    const onDragEnd = () => {
+      const d = drag.value;
+      drag.value = null;
+      if (!d) return;
+      const lane = d.lane;
+      lane.removeEventListener("pointermove", onDragMove);
+      // Keep the dragged block selected after a drag; select on plain click.
+      selectBlock(d.light, d.i);
+    };
+
     const applyPreset = (p) => {
       if (!sel.value) return;
       sel.value.b.color = p.color;
@@ -365,6 +429,8 @@ export default {
       addBlock,
       removeBlock,
       moveBlock,
+      drag,
+      onBlockPointerDown,
       applyPreset,
       onEdited,
       queueLimit,
@@ -445,6 +511,11 @@ export default {
 }
 .block.selected {
   outline: 2px solid #4f8cff;
+}
+.block.dragging {
+  opacity: 0.7;
+  cursor: grabbing;
+  z-index: 3;
 }
 .block.active {
   box-shadow: 0 0 0 2px #fff inset;

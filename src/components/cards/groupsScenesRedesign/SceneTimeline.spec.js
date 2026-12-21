@@ -1,0 +1,107 @@
+import { mount } from "@vue/test-utils";
+import SceneTimeline from "./SceneTimeline.vue";
+import { describe, it, expect, vi } from "vitest";
+
+function timeline(scene) {
+  return mount(SceneTimeline, {
+    props: { scene },
+    global: {
+      stubs: ["q-btn", "q-tooltip", "q-badge", "q-input", "svgIcon"],
+    },
+  });
+}
+
+function makeScene() {
+  return {
+    name: "test",
+    transition: 2,
+    tracks: [
+      {
+        light: "led-tr:1",
+        blocks: [
+          { label: "a", color: "#ff0000", start: 0, dur: 10, trans: 1 },
+          { label: "b", color: "#00ff00", start: 10, dur: 10, trans: 1 },
+          { label: "c", color: "#0000ff", start: 20, dur: 10, trans: 1 },
+        ],
+      },
+    ],
+  };
+}
+
+// jsdom has no layout: give the lane a fixed width so midpoint math works.
+function stubLane(wrapper, width) {
+  const lane = wrapper.find(".lane").element;
+  lane.getBoundingClientRect = () => ({
+    left: 0,
+    top: 0,
+    width,
+    height: 60,
+    right: width,
+    bottom: 60,
+    x: 0,
+    y: 0,
+  });
+  lane.setPointerCapture = vi.fn();
+  lane.releasePointerCapture = vi.fn();
+  return lane;
+}
+
+function pointerEvent(type, x) {
+  const ev = new MouseEvent(type, { bubbles: true, clientX: x });
+  // jsdom lacks PointerEvent; define the pointer-only fields.
+  Object.defineProperty(ev, "pointerId", { value: 1 });
+  return ev;
+}
+
+function dragBlock(wrapper, lane, blockIndex, fromX, toX) {
+  const blockEl = wrapper.findAll(".block")[blockIndex].element;
+  blockEl.dispatchEvent(pointerEvent("pointerdown", fromX));
+  lane.dispatchEvent(pointerEvent("pointermove", toX));
+  lane.dispatchEvent(pointerEvent("pointerup", toX));
+}
+
+describe("SceneTimeline block drag & drop", () => {
+  it("reorders blocks when dragged past a neighbour midpoint", () => {
+    const scene = makeScene();
+    const wrapper = timeline(scene);
+    // 300px lane, 30s scene -> 10px/s; block midpoints at 5s/15s/25s
+    const lane = stubLane(wrapper, 300);
+
+    // Drag block "a" (midpoint 50px) to 260px: past b's midpoint (150px)
+    // and c's midpoint (250px) -> moves to the end.
+    dragBlock(wrapper, lane, 0, 50, 260);
+
+    expect(scene.tracks[0].blocks.map((b) => b.label)).toEqual(["b", "c", "a"]);
+    // Starts recomputed from cumulative fade+hold (trans 1s + dur 10s each).
+    expect(scene.tracks[0].blocks.map((b) => b.start)).toEqual([0, 11, 22]);
+    wrapper.unmount();
+  });
+
+  it("does not reorder on a plain click (below threshold)", () => {
+    const scene = makeScene();
+    const wrapper = timeline(scene);
+    const lane = stubLane(wrapper, 300);
+
+    dragBlock(wrapper, lane, 0, 50, 52); // 2px < 6px threshold
+
+    expect(scene.tracks[0].blocks.map((b) => b.label)).toEqual(["a", "b", "c"]);
+    // A plain click still selects the block.
+    expect(wrapper.vm.sel).toMatchObject({ light: "led-tr:1", i: 0 });
+    wrapper.unmount();
+  });
+
+  it("keeps the selection following the dragged block", () => {
+    const scene = makeScene();
+    const wrapper = timeline(scene);
+    const lane = stubLane(wrapper, 300);
+
+    dragBlock(wrapper, lane, 0, 50, 260);
+
+    // The block element is re-rendered at its new index; selection follows it.
+    const blocks = wrapper.findAll(".block");
+    expect(blocks[2].text()).toContain("a");
+    expect(wrapper.vm.sel).toMatchObject({ light: "led-tr:1", i: 2 });
+    expect(wrapper.vm.sel.b.label).toBe("a");
+    wrapper.unmount();
+  });
+});
