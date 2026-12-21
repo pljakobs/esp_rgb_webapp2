@@ -245,13 +245,19 @@ describe("SceneTimeline block drag & drop", () => {
     wrapper.unmount();
   });
 
-  it("opens the block editor dialog on selection and closes it when the track empties", () => {
+  it("opens the block editor dialog on selection and closes it when the track empties", async () => {
     const scene = makeScene();
     const wrapper = timeline(scene);
 
     expect(wrapper.vm.editorOpen).toBe(false);
+    expect(wrapper.find(".block-editor").exists()).toBe(false);
     wrapper.vm.selectBlock("led-tr:1", 1);
     expect(wrapper.vm.editorOpen).toBe(true);
+    // The editor is a sliding sidebar rendered inline (not a dialog), so it
+    // is present in the component tree on every screen size. The slide-in
+    // transition inserts it on the next tick.
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find(".block-editor").exists()).toBe(true);
 
     wrapper.vm.deleteBlockAt("led-tr:1", 0);
     wrapper.vm.deleteBlockAt("led-tr:1", 0);

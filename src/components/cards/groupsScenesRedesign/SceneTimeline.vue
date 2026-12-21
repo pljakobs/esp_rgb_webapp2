@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="timeline-root">
     <div class="row items-center q-gutter-sm q-mb-md">
       <q-btn flat dense @click="emit('back')">
         <template v-slot:default>
@@ -166,17 +166,32 @@
         </div>
       </div>
 
-      <q-dialog v-model="editorOpen" position="right" :max-width="420">
-        <q-card v-if="sel" class="block-editor">
-          <q-card-section class="q-pb-none">
+      <!-- Sliding right sidebar: overlays the timeline on wide screens,
+           docks below it on narrow ones (a right-positioned dialog would
+           not fit on small screens). -->
+      <transition name="sidebar-slide">
+        <div v-if="editorOpen && sel" class="block-editor">
+          <div class="row items-center">
             <div class="text-subtitle2">
               Block
               <q-badge outline color="grey">
                 {{ sel.light }} · pos {{ sel.i + 1 }}
               </q-badge>
             </div>
-          </q-card-section>
-          <q-card-section>
+            <q-btn
+              flat
+              dense
+              round
+              class="q-ml-auto"
+              aria-label="Close block editor"
+              @click="editorOpen = false"
+            >
+              <template v-slot:default>
+                <svgIcon name="close" size="18px" />
+              </template>
+            </q-btn>
+          </div>
+          <div class="editor-body">
           <!-- Profile-aware color controls, mirroring ColorPickerCard:
                single-channel lights get one brightness control, tunable
                whites brightness + color balance plus a ww/cw raw picker. -->
@@ -398,12 +413,9 @@
               </template>
             </q-btn>
           </div>
-          </q-card-section>
-          <q-card-actions align="right">
-            <q-btn flat dense color="primary" v-close-popup>Done</q-btn>
-          </q-card-actions>
-        </q-card>
-      </q-dialog>
+          </div>
+        </div>
+      </transition>
     </div>
   </div>
 </template>
@@ -763,6 +775,52 @@ const emit = defineEmits(["back"]);
 </script>
 
 <style scoped>
+.timeline-root {
+  position: relative;
+}
+/* Sliding right sidebar for the block editor. */
+.block-editor {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(420px, 100%);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--q);
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  padding: 12px;
+}
+.editor-body {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+.sidebar-slide-enter-active,
+.sidebar-slide-leave-active {
+  transition: transform 0.25s ease;
+}
+.sidebar-slide-enter-from,
+.sidebar-slide-leave-to {
+  transform: translateX(100%);
+}
+/* Narrow screens: dock the editor below the timeline instead of
+   overlaying it, so nothing gets covered. */
+@media (max-width: 600px) {
+  .block-editor {
+    position: static;
+    width: 100%;
+    margin-top: 12px;
+  }
+  .sidebar-slide-enter-from,
+  .sidebar-slide-leave-to {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
 .timeline-scroll {
   overflow-x: auto;
   padding-bottom: 6px;
