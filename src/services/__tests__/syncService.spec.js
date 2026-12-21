@@ -1303,16 +1303,18 @@ describe("SyncService", () => {
         const consolidatedScenes = [
           {
             transition: { d: 0, t: 0, s: 0, cmd: null, q: null, r: false },
-            settings: [
+            blocks: [
               {
                 transition: { d: 0, t: 0, s: 0, cmd: null, q: null, r: false },
                 color: { hsv: { s: 0, v: 100, h: 0, ct: 2700 } },
+                id: "block-2827530",
                 controller_id: "2827530",
                 pos: 0,
               },
               {
                 transition: { d: 0, t: 0, s: 0, cmd: null, q: null, r: false },
                 color: { hsv: { s: 0, v: 0, h: 0, ct: 3620 } },
+                id: "block-4599343",
                 controller_id: "4599343",
                 pos: 0,
               },
@@ -1326,10 +1328,11 @@ describe("SyncService", () => {
           },
           {
             transition: { d: 0, t: 0, s: 0, cmd: null, q: null, r: false },
-            settings: [
+            blocks: [
               {
                 transition: { d: 0, t: 0, s: 0, cmd: null, q: null, r: false },
                 color: { hsv: { s: 15, v: 49, h: 0, ct: 0 } },
+                id: "block-6737456",
                 controller_id: "6737456",
                 pos: 0,
               },
@@ -1343,7 +1346,7 @@ describe("SyncService", () => {
           },
           {
             transition: { d: 0, t: 0, s: 0, cmd: null, q: null, r: false },
-            settings: [
+            blocks: [
               {
                 transition: {
                   d: 0,
@@ -1354,6 +1357,7 @@ describe("SyncService", () => {
                   r: false,
                 },
                 color: { hsv: { s: 0, v: 0, h: 0, ct: 0 } },
+                id: "block-6737456",
                 controller_id: "6737456",
                 pos: 0,
               },
@@ -1367,7 +1371,7 @@ describe("SyncService", () => {
           },
           {
             transition: { d: 0, t: 0, s: 0, cmd: null, q: null, r: false },
-            settings: [
+            blocks: [
               {
                 transition: {
                   d: 0,
@@ -1378,6 +1382,7 @@ describe("SyncService", () => {
                   r: false,
                 },
                 color: { hsv: { s: 0, v: 0, h: 0, ct: 0 } },
+                id: "block-6737456",
                 controller_id: "6737456",
                 pos: 0,
               },
@@ -1493,7 +1498,7 @@ describe("SyncService", () => {
                     q: null,
                     r: false,
                   },
-                  settings: [
+                  blocks: [
                     {
                       transition: {
                         d: 0,
@@ -1504,6 +1509,7 @@ describe("SyncService", () => {
                         r: false,
                       },
                       color: { hsv: { s: 0, v: 100, h: 0, ct: 2700 } },
+                      id: "block-2827530",
                       controller_id: "2827530",
                       pos: 0,
                     },
@@ -1517,6 +1523,7 @@ describe("SyncService", () => {
                         r: false,
                       },
                       color: { hsv: { s: 0, v: 0, h: 0, ct: 3620 } },
+                      id: "block-4599343",
                       controller_id: "4599343",
                       pos: 0,
                     },
@@ -1657,7 +1664,7 @@ describe("SyncService", () => {
                     q: null,
                     r: false,
                   },
-                  settings: [
+                  blocks: [
                     {
                       transition: {
                         d: 0,
@@ -1668,6 +1675,7 @@ describe("SyncService", () => {
                         r: false,
                       },
                       color: { hsv: { s: 15, v: 49, h: 0, ct: 0 } },
+                      id: "block-6737456",
                       controller_id: "6737456",
                       pos: 0,
                     },
@@ -1688,7 +1696,7 @@ describe("SyncService", () => {
                     q: null,
                     r: false,
                   },
-                  settings: [
+                  blocks: [
                     {
                       transition: {
                         d: 0,
@@ -1699,6 +1707,7 @@ describe("SyncService", () => {
                         r: false,
                       },
                       color: { hsv: { s: 0, v: 0, h: 0, ct: 0 } },
+                      id: "block-6737456",
                       controller_id: "6737456",
                       pos: 0,
                     },
@@ -1719,7 +1728,7 @@ describe("SyncService", () => {
                     q: null,
                     r: false,
                   },
-                  settings: [
+                  blocks: [
                     {
                       transition: {
                         d: 0,
@@ -1730,6 +1739,7 @@ describe("SyncService", () => {
                         r: false,
                       },
                       color: { hsv: { s: 0, v: 0, h: 0, ct: 0 } },
+                      id: "block-6737456",
                       controller_id: "6737456",
                       pos: 0,
                     },
@@ -1750,7 +1760,7 @@ describe("SyncService", () => {
                     q: null,
                     r: false,
                   },
-                  settings: [
+                  blocks: [
                     {
                       transition: {
                         d: 0,
@@ -1761,6 +1771,7 @@ describe("SyncService", () => {
                         r: false,
                       },
                       color: { hsv: { s: 0, v: 100, h: 0, ct: 2700 } },
+                      id: "block-2827530",
                       controller_id: "2827530",
                       pos: 0,
                     },
@@ -1774,6 +1785,7 @@ describe("SyncService", () => {
                         r: false,
                       },
                       color: { hsv: { s: 0, v: 0, h: 0, ct: 3620 } },
+                      id: "block-4599343",
                       controller_id: "4599343",
                       pos: 0,
                     },
@@ -1969,7 +1981,7 @@ describe("SyncService", () => {
                     q: null,
                     r: false,
                   },
-                  settings: [
+                  blocks: [
                     {
                       transition: {
                         d: 0,
@@ -1980,6 +1992,7 @@ describe("SyncService", () => {
                         r: false,
                       },
                       color: { hsv: { s: 15, v: 49, h: 0, ct: 0 } },
+                      id: "block-6737456",
                       controller_id: "6737456",
                       pos: 0,
                     },
@@ -2000,7 +2013,7 @@ describe("SyncService", () => {
                     q: null,
                     r: false,
                   },
-                  settings: [
+                  blocks: [
                     {
                       transition: {
                         d: 0,
@@ -2011,6 +2024,7 @@ describe("SyncService", () => {
                         r: false,
                       },
                       color: { hsv: { s: 0, v: 0, h: 0, ct: 0 } },
+                      id: "block-6737456",
                       controller_id: "6737456",
                       pos: 0,
                     },
@@ -2031,7 +2045,7 @@ describe("SyncService", () => {
                     q: null,
                     r: false,
                   },
-                  settings: [
+                  blocks: [
                     {
                       transition: {
                         d: 0,
@@ -2042,6 +2056,7 @@ describe("SyncService", () => {
                         r: false,
                       },
                       color: { hsv: { s: 0, v: 0, h: 0, ct: 0 } },
+                      id: "block-6737456",
                       controller_id: "6737456",
                       pos: 0,
                     },
@@ -2062,7 +2077,7 @@ describe("SyncService", () => {
                     q: null,
                     r: false,
                   },
-                  settings: [
+                  blocks: [
                     {
                       transition: {
                         d: 0,
@@ -2073,6 +2088,7 @@ describe("SyncService", () => {
                         r: false,
                       },
                       color: { hsv: { s: 0, v: 100, h: 0, ct: 2700 } },
+                      id: "block-2827530",
                       controller_id: "2827530",
                       pos: 0,
                     },
@@ -2086,6 +2102,7 @@ describe("SyncService", () => {
                         r: false,
                       },
                       color: { hsv: { s: 0, v: 0, h: 0, ct: 3620 } },
+                      id: "block-4599343",
                       controller_id: "4599343",
                       pos: 0,
                     },

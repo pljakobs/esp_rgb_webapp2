@@ -501,8 +501,8 @@ export class SyncService {
       );
     }
 
-    if (Array.isArray(normalized.settings)) {
-      normalized.settings = normalized.settings.map((setting) => {
+    if (Array.isArray(normalized.blocks)) {
+      normalized.blocks = normalized.blocks.map((setting) => {
         if (!setting || typeof setting !== "object") {
           return setting;
         }
@@ -991,7 +991,7 @@ export class SyncService {
   }
 
   _canonicalItem(item) {
-    const normalized = Array.isArray(item.settings)
+    const normalized = Array.isArray(item.blocks)
       ? this.normalizeSceneForSync(item)
       : this.normalizeGroupForSync(item);
     const sortKeys = (value) => {
