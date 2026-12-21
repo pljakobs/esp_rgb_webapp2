@@ -44,6 +44,21 @@ export const mockControllers = [
       { name: "Strip B", type: "SINGLE", color: "#66c2e0" },
     ],
   },
+  {
+    id: "desk-1",
+    name: "desk-1",
+    version: "5.1",
+    soc: "esp32c3",
+    addr: "192.168.29.227",
+    online: true,
+    syncStatus: "synchronized",
+    // One light of each remaining type: tunable white (brightness + CT
+    // sliders) and single-channel (brightness-only control).
+    lights: [
+      { name: "Desk Panel", type: "WWCW", color: "#ffe9c9" },
+      { name: "Accent LED", type: "SINGLE", color: "#e0c266" },
+    ],
+  },
 ];
 
 // Block/preset colors use the picker's native format: `{ hsv: {h, s, v, ct?} }`
@@ -60,6 +75,11 @@ export const mockGroups = [
     id: "facade",
     name: "Facade",
     lights: ["Strip A", "Strip B"],
+  },
+  {
+    id: "desk",
+    name: "Desk",
+    lights: ["Desk Panel", "Accent LED"],
   },
 ];
 
@@ -126,6 +146,28 @@ export const mockScenes = reactive([
       {
         light: "Strip B",
         blocks: [{ label: "Cyan", color: { raw: { r: 102, g: 194, b: 224, ww: 0, cw: 0 } }, start: 0, dur: 15, trans: 0 }],
+      },
+    ],
+  },
+  {
+    id: "focus",
+    name: "Focus",
+    groupId: "desk",
+    favorite: false,
+    transition: 2,
+    tracks: [
+      {
+        // Tunable white: brightness + CT, stored as hsvct.
+        light: "Desk Panel",
+        blocks: [
+          { label: "Cool", color: { hsv: { h: 0, s: 0, v: 100, ct: 5000 } }, start: 0, dur: 10, trans: 0 },
+          { label: "Warm", color: { hsv: { h: 0, s: 0, v: 80, ct: 2700 } }, start: 10, dur: 10, trans: 3 },
+        ],
+      },
+      {
+        // Single channel: brightness-only, stored as raw.
+        light: "Accent LED",
+        blocks: [{ label: "Half", color: { raw: { r: 512, g: 0, b: 0, ww: 0, cw: 0 } }, start: 0, dur: 20, trans: 0 }],
       },
     ],
   },

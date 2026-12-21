@@ -29,6 +29,15 @@ describe("resolveLight", () => {
     expect(r.lightIndex).toBe(0);
   });
 
+  it("resolves the tunable-white and single-channel lights of desk-1", () => {
+    const tw = resolveLight("Desk Panel", mockControllers);
+    expect(tw.controller.id).toBe("desk-1");
+    expect(tw.lightIndex).toBe(0);
+    const single = resolveLight("Accent LED", mockControllers);
+    expect(single.controller.id).toBe("desk-1");
+    expect(single.lightIndex).toBe(1);
+  });
+
   it("returns null for an unknown light name", () => {
     expect(resolveLight("Nope", mockControllers)).toBeNull();
   });
