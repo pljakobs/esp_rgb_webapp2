@@ -607,7 +607,9 @@ const emit = defineEmits(["back"]);
       const current =
         target === "from" ? sel.value?.b.from : sel.value?.b.color;
       // A raw endpoint keeps the RAW picker; otherwise the profile decides
-      // (single-channel lights use the brightness-only HSV control).
+      // (single-channel lights use the brightness-only HSV control). The
+      // dialog offers HSV / RAW / Presets tabs, so a preset pick is possible
+      // from here too.
       const type = current?.raw || singleChannel ? "RAW" : "HSV";
       Dialog.create({
         component: colorPickerDialog,

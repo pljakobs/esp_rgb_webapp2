@@ -12,35 +12,59 @@
         <q-banner v-if="error" class="bg-negative text-white q-mt-sm">{{ error }}</q-banner>
       </q-card-section>
 
+      <!-- Carousel of selector tabs, mirroring ColorPickerCard -->
+      <q-card-section v-if="!singleChannel" class="row justify-center no-padding">
+        <q-btn-group class="btn-group w-100">
+          <q-btn
+            v-for="tab in visibleTabs"
+            :key="tab.name"
+            :name="tab.name"
+            :color="activeTab === tab.name ? 'secondary' : 'primary'"
+            class="equal-btn"
+            no-caps
+            @click="activeTab = tab.name"
+          >
+            <template v-slot:default>
+              <svgIcon :name="tab.icon" />
+              <span>{{ tab.label }}</span>
+            </template>
+          </q-btn>
+        </q-btn-group>
+      </q-card-section>
+      <q-separator v-if="!singleChannel" />
+
       <!-- Increased height to match the component height -->
       <q-card-section style="height: 420px; padding: 10px">
-        <!-- Add PresetSection -->
-        <PresetSection
-          v-if="type === 'Preset'"
-          :model-value="colorValue"
-          :is-dialog="true"
-          dialog-height="400px"
-          @update:model-value="updateColorValue"
-        />
-        <!-- Keep existing sections -->
-        <HsvSection
-          v-if="pickerType === 'HSV'"
-          :key="selectedLightId || 'legacy-hsv'"
-          :profile="advanced ? profile : null"
-          :model-value="colorValue"
-          :is-dialog="true"
-          dialog-height="400px"
-          @update:model-value="updateColorValue"
-        />
-        <RawSection
-          v-else-if="pickerType === 'RAW'"
-          :key="selectedLightId || 'legacy-raw'"
-          :profile="advanced ? profile : null"
-          :model-value="colorValue"
-          :is-dialog="true"
-          dialog-height="400px"
-          @update:model-value="updateColorValue"
-        />
+        <q-tab-panels v-model="activeTab" animated>
+          <q-tab-panel name="hsv">
+            <HsvSection
+              :key="selectedLightId || 'legacy-hsv'"
+              :profile="advanced ? profile : null"
+              :model-value="colorValue"
+              :is-dialog="true"
+              dialog-height="400px"
+              @update:model-value="updateColorValue"
+            />
+          </q-tab-panel>
+          <q-tab-panel v-if="!singleChannel" name="raw">
+            <RawSection
+              :key="selectedLightId || 'legacy-raw'"
+              :profile="advanced ? profile : null"
+              :model-value="colorValue"
+              :is-dialog="true"
+              dialog-height="400px"
+              @update:model-value="updateColorValue"
+            />
+          </q-tab-panel>
+          <q-tab-panel name="presets">
+            <PresetSection
+              :model-value="colorValue"
+              :is-dialog="true"
+              dialog-height="400px"
+              @update:model-value="updateColorValue"
+            />
+          </q-tab-panel>
+        </q-tab-panels>
       </q-card-section>
 
       <q-card-actions align="right">
@@ -105,6 +129,15 @@ export default {
     const profile = computed(() => lightProfile(selectedLight.value));
     const singleChannel = computed(() => advanced.value && profile.value.channels.length === 1);
     const pickerType = computed(() => singleChannel.value ? "HSV" : props.type);
+    // Carousel of selector tabs (like ColorPickerCard): the requested type
+    // opens on its tab, the user can switch between HSV / RAW / Presets.
+    const activeTab = ref(props.type === "Preset" ? "presets" : props.type === "RAW" ? "raw" : "hsv");
+    const visibleTabs = computed(() => {
+      const tabs = [{ name: "hsv", label: "HSV", icon: "palette_outlined" }];
+      if (!singleChannel.value) tabs.push({ name: "raw", label: "RAW", icon: "palette_outlined" });
+      tabs.push({ name: "presets", label: "Presets", icon: "star_outlined" });
+      return tabs;
+    });
     const loading = ref(false);
     const error = ref(null);
     let readToken = 0;
@@ -121,13 +154,13 @@ export default {
 
     const dialogTitle = computed(() => {
       if (singleChannel.value) return t("color.brightness");
-      if (advanced.value && !profile.value.rgb && profile.value.ct && pickerType.value === "HSV") return t("color.tunableWhite");
-      switch (props.type) {
-        case "HSV":
+      if (advanced.value && !profile.value.rgb && profile.value.ct && activeTab.value === "hsv") return t("color.tunableWhite");
+      switch (activeTab.value) {
+        case "hsv":
           return "HSV Color Picker";
-        case "RAW":
+        case "raw":
           return "RAW Color Values";
-        case "Preset":
+        case "presets":
           return "Select Preset";
         default:
           return "Color Picker";
@@ -135,12 +168,12 @@ export default {
     });
 
     const getToolbarClass = computed(() => {
-      switch (props.type) {
-        case "HSV":
+      switch (activeTab.value) {
+        case "hsv":
           return "bg-primary";
-        case "RAW":
+        case "raw":
           return "bg-secondary";
-        case "Preset":
+        case "presets":
           return "bg-tertiary";
         default:
           return "bg-primary";
@@ -242,15 +275,15 @@ export default {
     // Update the internal color value when a section emits an update
     const updateColorValue = (newValue) => {
       try {
-        if (pickerType.value === "HSV" && newValue.hsv) {
+        if (newValue.hsv) {
           colorValue.value = {
             hsv: ensureValidHsv({ ...newValue.hsv, ...(advanced.value && profile.value.ct ? { ct: newValue.ct } : {}) }),
           };
-        } else if (props.type === "RAW" && newValue.raw) {
+        } else if (newValue.raw !== undefined) {
           colorValue.value = {
             raw: ensureValidRaw(newValue.raw),
           };
-        } else if (props.type === "Preset" && newValue.Preset) {
+        } else if (newValue.Preset) {
           colorValue.value = {
             Preset: ensureValidPreset(newValue.Preset),
           };
@@ -282,15 +315,15 @@ export default {
 
         if (singleChannel.value && colorValue.value.raw) {
           resultValue = { raw: ensureValidRaw(colorValue.value.raw) };
-        } else if (pickerType.value === "HSV") {
+        } else if (activeTab.value === "hsv" && colorValue.value.hsv) {
           resultValue = {
             hsv: ensureValidHsv(colorValue.value.hsv),
           };
-        } else if (props.type === "RAW") {
+        } else if (activeTab.value === "raw" && colorValue.value.raw !== undefined) {
           resultValue = {
             raw: ensureValidRaw(colorValue.value.raw),
           };
-        } else if (props.type === "Preset") {
+        } else if (activeTab.value === "presets" && colorValue.value.Preset) {
           resultValue = {
             Preset: ensureValidPreset(colorValue.value.Preset),
           };
@@ -342,6 +375,8 @@ export default {
       lightOptions,
       profile,
       pickerType,
+      activeTab,
+      visibleTabs,
       loading,
       error,
       dialogRef,
@@ -359,6 +394,22 @@ export default {
 
 <style scoped>
 .full-width {
+  width: 100%;
+}
+
+.equal-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.no-padding {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+.w-100 {
   width: 100%;
 }
 </style>
