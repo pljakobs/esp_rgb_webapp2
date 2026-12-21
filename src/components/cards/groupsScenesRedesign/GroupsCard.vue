@@ -84,6 +84,16 @@
             {{ l.name }}
           </div>
         </div>
+        <!-- Known controllers whose lights are not loaded yet -->
+        <div v-for="c in pendingControllers" :key="c.id" class="q-mb-md">
+          <div class="row items-center text-caption text-grey">
+            {{ c.name }}
+            <q-badge color="grey" class="q-ml-sm" rounded>probing…</q-badge>
+          </div>
+          <div class="text-caption text-grey q-px-sm">
+            lights unavailable — controller not reachable
+          </div>
+        </div>
       </div>
 
       <!-- Group containers -->
@@ -177,7 +187,7 @@ import { useGroupsScenesData } from "./useGroupsScenesData";
 export default {
   name: "GroupsCard",
   setup() {
-    const { controllers, groups, lightColor, load, saveGroup, deleteGroup: deleteWireGroup } =
+    const { controllers, pendingControllers, groups, lightColor, load, saveGroup, deleteGroup: deleteWireGroup } =
       useGroupsScenesData();
     const newGroup = ref(null);
     const editingGroup = ref(null);
@@ -243,6 +253,7 @@ export default {
 
     return {
       controllers,
+      pendingControllers,
       groups,
       lightColor,
       newGroup,

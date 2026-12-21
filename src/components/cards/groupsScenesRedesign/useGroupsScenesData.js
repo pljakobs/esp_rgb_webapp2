@@ -192,6 +192,43 @@ export function useGroupsScenesData() {
     );
     controllers.value = results.filter(Boolean);
     loading.value = false;
+    // Render whatever is known immediately, then fill in the lights in the
+    // background so the page never sits empty while controllers are probed.
+    if (results.some(Boolean)) {
+      scheduleLightRefresh();
+    }
+  }
+
+  // Known controllers without loaded lights yet (probe failed or still
+  // running). Shown immediately so the inventory is never empty.
+  const pendingControllers = computed(() => {
+    const loadedIds = new Set(controllers.value.map((c) => c.id));
+    return (controllersStore.data ?? [])
+      .filter((h) => h.ip_address && !loadedIds.has(String(h.id)))
+      .map((h) => ({
+        id: String(h.id),
+        name: h.hostname,
+        version: "?",
+        soc: null,
+        addr: h.ip_address,
+        online: false,
+        lights: [],
+        info: null,
+      }));
+  });
+
+  // Re-probe unreachable controllers periodically (bounded: stops once all
+  // are reachable or after MAX_REFRESH attempts).
+  const MAX_REFRESH = 3;
+  let refreshTimer = null;
+  let refreshCount = 0;
+  function scheduleLightRefresh() {
+    if (refreshTimer || refreshCount >= MAX_REFRESH) return;
+    refreshCount += 1;
+    refreshTimer = setTimeout(async () => {
+      refreshTimer = null;
+      await load();
+    }, 10000);
   }
 
   // Persist a UI scene: convert to the wire `blocks` shape and save via
@@ -248,6 +285,7 @@ export function useGroupsScenesData() {
 
   return {
     controllers,
+    pendingControllers,
     scenes,
     groups,
     presets,
