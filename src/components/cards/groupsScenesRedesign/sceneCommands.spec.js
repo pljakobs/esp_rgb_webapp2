@@ -101,7 +101,7 @@ describe("sceneToControllerPayloads", () => {
 });
 
 describe("recomputeStarts", () => {
-  it("derives starts from cumulative fade+hold", () => {
+  it("derives starts from cumulative hold; fade does not shift timing", () => {
     const track = {
       blocks: [
         { start: 99, dur: 10, trans: 0 },
@@ -110,10 +110,24 @@ describe("recomputeStarts", () => {
       ],
     };
     const out = recomputeStarts(track);
-    expect(out.map((b) => b.start)).toEqual([0, 10, 23]);
+    expect(out.map((b) => b.start)).toEqual([0, 10, 20]);
   });
 
-  it("trackDuration sums fade+hold across blocks", () => {
+  it("editing the fade of a block leaves its start and dur untouched", () => {
+    const track = {
+      blocks: [
+        { start: 0, dur: 10, trans: 0 },
+        { start: 10, dur: 10, trans: 0 },
+      ],
+    };
+    const before = recomputeStarts(track);
+    const blocks = track.blocks.map((b, i) => (i === 1 ? { ...b, trans: 5 } : b));
+    const after = recomputeStarts({ blocks });
+    expect(after.map((b) => b.start)).toEqual(before.map((b) => b.start));
+    expect(after[1].dur).toBe(10);
+  });
+
+  it("trackDuration sums hold across blocks", () => {
     expect(
       trackDuration({
         blocks: [
@@ -121,7 +135,7 @@ describe("recomputeStarts", () => {
           { dur: 10, trans: 3 },
         ],
       }),
-    ).toBe(23);
+    ).toBe(20);
   });
 });
 

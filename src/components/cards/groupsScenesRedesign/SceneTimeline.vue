@@ -214,7 +214,14 @@
             </div>
           </div>
           <div class="q-mt-md">
-            <div class="text-caption text-grey">Hold (s)</div>
+            <div class="text-caption text-grey">
+              Duration (s)
+              <q-tooltip>
+                Measured time of the block, including its fade-in. Editing the
+                fade does not change this: the fade overlaps the previous
+                block's hold.
+              </q-tooltip>
+            </div>
             <q-input
               v-model.number="sel.b.dur"
               type="number"
@@ -226,7 +233,13 @@
             />
           </div>
           <div class="q-mt-md">
-            <div class="text-caption text-grey">Fade in (s)</div>
+            <div class="text-caption text-grey">
+              Fade in (s)
+              <q-tooltip>
+                Crossfade from the previous block. It overlaps the previous
+                block's hold, so it never shifts this block or later ones.
+              </q-tooltip>
+            </div>
             <q-input
               v-model.number="sel.b.trans"
               type="number"

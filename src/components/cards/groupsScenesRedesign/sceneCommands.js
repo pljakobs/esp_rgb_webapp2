@@ -104,19 +104,20 @@ export function sceneToControllerPayloads(scene, controllers) {
 }
 
 // Derived UI timing from a track's blocks: each block starts where the previous
-// one's fade+hold ends. `dur` in mock data is the hold; start is recomputed so
-// edits to ramps/holds stay consistent.
+// one's hold ends. `dur` is the block's measured time (hold + fade-in) and is
+// NOT changed by editing the fade: the fade-in overlaps the previous block's
+// hold, so adding a fade never shifts this block or the ones after it.
 export function recomputeStarts(track) {
   let t = 0;
   return track.blocks.map((b) => {
     const out = { ...b, start: t };
-    t += (b.trans ?? 0) + b.dur;
+    t += b.dur;
     return out;
   });
 }
 
 export function trackDuration(track) {
-  return track.blocks.reduce((sum, b) => sum + (b.trans ?? 0) + b.dur, 0);
+  return track.blocks.reduce((sum, b) => sum + b.dur, 0);
 }
 
 // Presets use the same internal format: a preset is a single-block "scene"

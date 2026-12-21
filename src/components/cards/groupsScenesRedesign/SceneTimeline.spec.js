@@ -72,8 +72,8 @@ describe("SceneTimeline block drag & drop", () => {
     dragBlock(wrapper, lane, 0, 50, 260);
 
     expect(scene.tracks[0].blocks.map((b) => b.label)).toEqual(["b", "c", "a"]);
-    // Starts recomputed from cumulative fade+hold (trans 1s + dur 10s each).
-    expect(scene.tracks[0].blocks.map((b) => b.start)).toEqual([0, 11, 22]);
+    // Starts recomputed from cumulative hold (dur 10s each; fade overlaps).
+    expect(scene.tracks[0].blocks.map((b) => b.start)).toEqual([0, 10, 20]);
     wrapper.unmount();
   });
 
@@ -127,7 +127,7 @@ describe("SceneTimeline block drag & drop", () => {
     wrapper.vm.menuDelete();
 
     expect(scene.tracks[0].blocks.map((b) => b.label)).toEqual(["a", "c"]);
-    expect(scene.tracks[0].blocks.map((b) => b.start)).toEqual([0, 11]);
+    expect(scene.tracks[0].blocks.map((b) => b.start)).toEqual([0, 10]);
     wrapper.unmount();
   });
 
