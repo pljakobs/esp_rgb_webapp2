@@ -105,8 +105,9 @@
                       sel && sel.light === t.light && sel.i === i,
                     active: playing && playhead >= b.start && playhead < b.start + b.dur,
                     dragging: drag && drag.light === t.light && drag.i === i,
+                    'open-end': i === t.blocks.length - 1,
                   }"
-                  :style="{ background: b.color, left: pct(b.start), width: pct(b.dur) }"
+                  :style="{ background: b.color, left: pct(b.start), width: pct(blockEnd(t, i) - b.start) }"
                   @click="selectBlock(t.light, i)"
                   @pointerdown="onBlockPointerDown($event, t.light, i)"
                   @contextmenu.prevent="openBlockMenu($event, t.light, i)"
@@ -118,7 +119,7 @@
                   ></div>
                   <div class="block-label">{{ b.label }}</div>
                   <div class="block-sub">
-                    {{ b.trans ? "fade " + b.trans + "s" : "instant" }}
+                    {{ b.trans ? "fade " + b.trans + "s" : "instant" }}<template v-if="i === t.blocks.length - 1"> · holds</template>
                   </div>
                 </div>
                 <div
@@ -350,6 +351,7 @@ import { mockPresets, mockControllers, lightColor, sceneDuration } from "./mockD
 import {
   recomputeStarts,
   trackDuration,
+  blockEnd,
   resolveLight,
   queueLimitFor,
   trackToCmds,
@@ -626,6 +628,7 @@ export default {
       queueLimit,
       atQueueLimit,
       trackDuration,
+      blockEnd,
       trackCmds,
       formatCmd,
     };
@@ -725,6 +728,12 @@ export default {
 }
 .block.selected {
   outline: 2px solid #4f8cff;
+}
+/* The last block of a track is open-ended (the light holds its last color),
+   so its open end gets square corners. */
+.block.open-end {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
 }
 .block.dragging {
   opacity: 0.7;

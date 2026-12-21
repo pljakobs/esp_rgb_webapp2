@@ -124,6 +124,15 @@ export function trackDuration(track) {
   return track.blocks.reduce((sum, b) => sum + b.dur, 0);
 }
 
+// A light without a new command keeps its last setting, so the last block of
+// a track is open-ended: it visually extends to the end of the timeline.
+export function blockEnd(track, i) {
+  const b = track.blocks[i];
+  if (!b) return 0;
+  if (i < track.blocks.length - 1) return b.start + b.dur;
+  return Math.max(b.start + b.dur, trackDuration(track));
+}
+
 // Presets use the same internal format: a preset is a single-block "scene"
 // (one fade/solid command series), stored per light in appData.
 export function presetToCommands(preset, lightIndex) {

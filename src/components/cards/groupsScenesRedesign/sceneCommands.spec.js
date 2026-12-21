@@ -6,6 +6,7 @@ import {
   sceneToControllerPayloads,
   recomputeStarts,
   trackDuration,
+  blockEnd,
   presetToCommands,
   queueLimitFor,
   QUEUE_LIMITS,
@@ -147,6 +148,24 @@ describe("recomputeStarts", () => {
     const after = recomputeStarts({ blocks });
     expect(after.map((b) => b.start)).toEqual(before.map((b) => b.start));
     expect(after[1].dur).toBe(10);
+  });
+
+  it("blockEnd extends the last block to the end of the timeline", () => {
+    const track = {
+      blocks: [
+        { start: 0, dur: 10, trans: 0 },
+        { start: 10, dur: 10, trans: 0 },
+      ],
+    };
+    // Non-final blocks end at start + dur.
+    expect(blockEnd(track, 0)).toBe(10);
+    // The last block is open-ended: it reaches the track end.
+    expect(blockEnd(track, 1)).toBe(20);
+    // A track whose last block already reaches the end is unchanged.
+    const longer = {
+      blocks: [{ start: 0, dur: 25, trans: 0 }],
+    };
+    expect(blockEnd(longer, 0)).toBe(25);
   });
 
   it("trackDuration sums hold across blocks", () => {

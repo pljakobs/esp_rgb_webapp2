@@ -168,6 +168,18 @@ describe("SceneTimeline block drag & drop", () => {
     wrapper.unmount();
   });
 
+  it("renders the last block open-ended with square right corners", () => {
+    const scene = makeScene();
+    const wrapper = timeline(scene);
+
+    const blocks = wrapper.findAll(".block");
+    expect(blocks[0].classes()).not.toContain("open-end");
+    expect(blocks[2].classes()).toContain("open-end");
+    // The open-end block shows its hold state.
+    expect(blocks[2].text()).toContain("holds");
+    wrapper.unmount();
+  });
+
   it("opens the block editor dialog on selection and closes it when the track empties", () => {
     const scene = makeScene();
     const wrapper = timeline(scene);
