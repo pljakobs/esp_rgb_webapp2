@@ -94,14 +94,14 @@
                 >
                   <template v-slot:default>
                     <svgIcon name="add" size="16px" />
+                    <q-tooltip>
+                      {{
+                        atQueueLimit(t)
+                          ? "Queue limit reached (" + queueLimit(t) + " blocks)"
+                          : "Add block to this track"
+                      }}
+                    </q-tooltip>
                   </template>
-                  <q-tooltip>
-                    {{
-                      atQueueLimit(t)
-                        ? "Queue limit reached (" + queueLimit(t) + " blocks)"
-                        : "Add block to this track"
-                    }}
-                  </q-tooltip>
                 </q-btn>
               </div>
             </template>
