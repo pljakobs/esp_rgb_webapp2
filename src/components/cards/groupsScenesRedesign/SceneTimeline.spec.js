@@ -101,6 +101,35 @@ describe("SceneTimeline block drag & drop", () => {
     wrapper.unmount();
   });
 
+  it("deletes a block on right-click and keeps the selection valid", () => {
+    const scene = makeScene();
+    const wrapper = timeline(scene);
+
+    wrapper.findAll(".block")[1].element.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true })
+    );
+
+    expect(scene.tracks[0].blocks.map((b) => b.label)).toEqual(["a", "c"]);
+    expect(scene.tracks[0].blocks.map((b) => b.start)).toEqual([0, 11]);
+    // Nothing was selected before, so selection stays null.
+    expect(wrapper.vm.sel).toBe(null);
+    wrapper.unmount();
+  });
+
+  it("deletes the selected block via the Delete button path", () => {
+    const scene = makeScene();
+    const wrapper = timeline(scene);
+
+    wrapper.vm.selectBlock("led-tr:1", 0);
+    wrapper.vm.removeBlock();
+
+    expect(scene.tracks[0].blocks.map((b) => b.label)).toEqual(["b", "c"]);
+    // Selection shifts to the previous index (clamped to 0).
+    expect(wrapper.vm.sel).toMatchObject({ light: "led-tr:1", i: 0 });
+    expect(wrapper.vm.sel.b.label).toBe("b");
+    wrapper.unmount();
+  });
+
   it("keeps the selection following the dragged block", () => {
     const scene = makeScene();
     const wrapper = timeline(scene);

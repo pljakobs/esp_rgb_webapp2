@@ -71,6 +71,7 @@
                   :style="{ background: b.color, left: pct(b.start), width: pct(b.dur) }"
                   @click="selectBlock(t.light, i)"
                   @pointerdown="onBlockPointerDown($event, t.light, i)"
+                  @contextmenu.prevent="deleteBlockAt(t.light, i)"
                 >
                   <div
                     v-if="b.trans"
@@ -233,7 +234,8 @@
         </div>
         <div v-else class="text-body2 text-grey">
           Click a block to edit its label, color, hold, and fade — or use the
-          + button on a track to add a block.
+          + button on a track to add a block. Drag to reorder; right-click a
+          block to delete it.
         </div>
       </div>
     </div>
@@ -307,10 +309,22 @@ export default {
 
     const removeBlock = () => {
       if (!sel.value) return;
-      const t = trackOf(sel.value.light);
-      t.blocks.splice(sel.value.i, 1);
+      deleteBlockAt(sel.value.light, sel.value.i);
+    };
+
+    const deleteBlockAt = (lightName, i) => {
+      const t = trackOf(lightName);
+      if (!t || i < 0 || i >= t.blocks.length) return;
+      t.blocks.splice(i, 1);
       t.blocks = recomputeStarts(t);
-      sel.value = null;
+      // Drop or shift the selection so it never points at a stale block.
+      if (sel.value && sel.value.light === lightName) {
+        if (t.blocks.length === 0) sel.value = null;
+        else if (sel.value.i >= t.blocks.length)
+          sel.value = { light: lightName, i: t.blocks.length - 1, b: t.blocks[t.blocks.length - 1] };
+        else if (sel.value.i === i)
+          sel.value = { light: lightName, i: Math.max(0, i - 1), b: t.blocks[Math.max(0, i - 1)] };
+      }
     };
 
     const moveBlock = (dir) => {
@@ -453,6 +467,7 @@ export default {
       selectBlock,
       addBlock,
       removeBlock,
+      deleteBlockAt,
       moveBlock,
       drag,
       onBlockPointerDown,
