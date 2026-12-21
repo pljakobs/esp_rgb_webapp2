@@ -48,12 +48,16 @@ Single-context layout: `GLOSSARY.md` at the repo root and ADRs under `docs/adr/`
 - Canonical schema for development remains `../esp_rgbww_firmware/openapi.json`; `http://lightinator.de/openapi.json` is the published reference.
 - After the GitHub Actions release workflow completes, verify the new build at `http://lightinator.de` (run as a human/CI post-deploy check if the agent has no outbound network access).
 
-### Tool-loop & no-progress guard
+### Tool-loop & no-progress guard (hard stop)
 
-- Do not repeat the same tool call with identical arguments if it returns no new information or an error.
-- Max 2 attempts for the same failing or unchanged read/probe/command; on the 3rd need, change strategy (narrower scope, different tool, inspect config/schema, or read the underlying file).
-- If a build, test, or API probe fails twice with the same error, stop retrying blindly and surface a concise blocker summary with the exact command, output, and hypotheses.
-- Never widen a search/grep/log dump into the prompt to bypass a no-op result; summarize or stop and ask.
+- Track failures by `(operation_kind, target, normalized_error)` — NOT exact argument equality. Flag/flag tweaks, grep-pattern tweaks, and re-runs with slightly different line ranges count as the SAME attempt.
+- Budget: max **2** attempts per `(operation_kind, target)` in a single task. On the 2nd identical failure, **do not** run a 3rd command or edit more files to "try one more thing."
+- Never widen search scope, dump full build/test logs, or re-read whole schema files (`app-config.cfgdb`, `app-data.cfgdb`, `defs.cfgdb`, `jsonrpc.cfgdb`, `openapi.json`) to recover from a no-op.
+- On breach, immediately stop and output ONLY this blocker packet (no speculative patches):
+  - **Command & exit:** exact command + exit code
+  - **Signature:** 1-line normalized error / no-op summary
+  - **Tried (2):** brief list of both attempts
+  - **Hypotheses (max 2):** concrete root-cause theories + cheapest next check for the human
 
 ### Workflow artifacts
 

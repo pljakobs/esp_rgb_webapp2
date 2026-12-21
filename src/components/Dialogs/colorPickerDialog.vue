@@ -339,7 +339,7 @@ export default {
         }
         emit("ok", resultValue);
         emit("update:model-value", false);
-        onDialogOK();
+        onDialogOK(resultValue);
       } catch (error) {
         console.error("Error in onOkClick:", error);
         if (advanced.value) return;
