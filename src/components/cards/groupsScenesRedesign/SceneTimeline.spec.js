@@ -168,6 +168,23 @@ describe("SceneTimeline block drag & drop", () => {
     wrapper.unmount();
   });
 
+  it("opens the block editor dialog on selection and closes it when the track empties", () => {
+    const scene = makeScene();
+    const wrapper = timeline(scene);
+
+    expect(wrapper.vm.editorOpen).toBe(false);
+    wrapper.vm.selectBlock("led-tr:1", 1);
+    expect(wrapper.vm.editorOpen).toBe(true);
+
+    wrapper.vm.deleteBlockAt("led-tr:1", 0);
+    wrapper.vm.deleteBlockAt("led-tr:1", 0);
+    wrapper.vm.deleteBlockAt("led-tr:1", 0);
+    expect(scene.tracks[0].blocks).toHaveLength(0);
+    expect(wrapper.vm.sel).toBeNull();
+    expect(wrapper.vm.editorOpen).toBe(false);
+    wrapper.unmount();
+  });
+
   it("keeps the selection following the dragged block", () => {
     const scene = makeScene();
     const wrapper = timeline(scene);

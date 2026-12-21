@@ -68,8 +68,8 @@
       </q-list>
     </q-menu>
 
-    <div class="row q-col-gutter-md">
-      <div class="col-12 col-lg-8 col-xl-9">
+    <div>
+      <div>
         <div class="timeline-scroll">
           <div class="tl-grid">
             <div></div>
@@ -165,14 +165,17 @@
         </div>
       </div>
 
-      <div class="col-12 col-lg-4 col-xl-3">
-        <div v-if="sel">
-          <div class="text-subtitle2">
-            Block
-            <q-badge outline color="grey">
-              {{ sel.light }} · pos {{ sel.i + 1 }}
-            </q-badge>
-          </div>
+      <q-dialog v-model="editorOpen" position="right" :max-width="420">
+        <q-card v-if="sel" class="block-editor">
+          <q-card-section class="q-pb-none">
+            <div class="text-subtitle2">
+              Block
+              <q-badge outline color="grey">
+                {{ sel.light }} · pos {{ sel.i + 1 }}
+              </q-badge>
+            </div>
+          </q-card-section>
+          <q-card-section>
           <div class="q-mt-md">
             <div class="text-caption text-grey">Label</div>
             <q-input
@@ -331,13 +334,12 @@
               </template>
             </q-btn>
           </div>
-        </div>
-        <div v-else class="text-body2 text-grey">
-          Click a block to edit its label, color, hold, and fade — or use the
-          + button on a track to add a block. Drag to reorder; right-click a
-          block for its context menu.
-        </div>
-      </div>
+          </q-card-section>
+          <q-card-actions align="right">
+            <q-btn flat dense color="primary" v-close-popup>Done</q-btn>
+          </q-card-actions>
+        </q-card>
+      </q-dialog>
     </div>
   </div>
 </template>
@@ -361,6 +363,7 @@ export default {
   emits: ["back"],
   setup(props) {
     const sel = ref(null);
+    const editorOpen = ref(false);
     const presets = mockPresets;
 
     const duration = computed(() => sceneDuration(props.scene));
@@ -390,6 +393,7 @@ export default {
     const selectBlock = (lightName, i) => {
       const t = trackOf(lightName);
       sel.value = { light: lightName, i, b: t.blocks[i] };
+      editorOpen.value = true;
     };
 
     const addBlock = (lightName) => {
@@ -440,8 +444,10 @@ export default {
       t.blocks = recomputeStarts(t);
       // Drop or shift the selection so it never points at a stale block.
       if (sel.value && sel.value.light === lightName) {
-        if (t.blocks.length === 0) sel.value = null;
-        else if (sel.value.i >= t.blocks.length)
+        if (t.blocks.length === 0) {
+          sel.value = null;
+          editorOpen.value = false;
+        } else if (sel.value.i >= t.blocks.length)
           sel.value = { light: lightName, i: t.blocks.length - 1, b: t.blocks[t.blocks.length - 1] };
         else if (sel.value.i === i)
           sel.value = { light: lightName, i: Math.max(0, i - 1), b: t.blocks[Math.max(0, i - 1)] };
@@ -591,6 +597,7 @@ export default {
 
     return {
       sel,
+      editorOpen,
       presets,
       duration,
       rulerTicks,
