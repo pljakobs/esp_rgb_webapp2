@@ -33,14 +33,20 @@ const unwrap = ({ jsonData, error }) => {
 
 // Load one controller's lights. 5.1+ virtual lights come from the hardware
 // configuration; older firmware gets a single implicit default light.
-export async function loadControllerLights(controller) {
-  const info = unwrap(await apiService.getInfo(controller));
+// `timeoutMs` keeps unreachable controllers from burning the full retry
+// ladder (4 attempts x 6s default) during the initial load.
+export async function loadControllerLights(controller, timeoutMs = 2500) {
+  const info = unwrap(
+    await apiService.getInfo(controller, {}, {}, 0, timeoutMs),
+  );
   const version = info?.app?.git_version ?? info?.git_version;
   const soc = info?.device?.soc ?? info?.soc ?? null;
   if (!supportsVirtualLights(info, version)) {
     return { info, version, soc, lights: [] };
   }
-  const config = unwrap(await apiService.getConfig(controller));
+  const config = unwrap(
+    await apiService.getConfig(controller, {}, {}, 0, timeoutMs),
+  );
   const lights = config?.hardware?.configuration?.lights;
   if (!Array.isArray(lights))
     throw new Error("Virtual-light configuration is unavailable.");
@@ -171,9 +177,15 @@ export function useGroupsScenesData() {
         try {
           // Host entries carry no `online` flag; reachability is decided by
           // the getInfo probe inside loadControllerLights.
-          return toPrototypeController(host, await loadControllerLights(host));
+          return toPrototypeController(
+            host,
+            await loadControllerLights(host, 2500),
+          );
         } catch (e) {
-          console.warn(`groupsScenes: lights unavailable for ${host.hostname}:`, e.message);
+          console.warn(
+            `groupsScenes: lights unavailable for ${host.hostname}:`,
+            e.message,
+          );
           return null;
         }
       }),
@@ -205,6 +217,11 @@ export function useGroupsScenesData() {
       name: uiGroup.name,
       controller_ids: ids,
     });
+  }
+
+  // Delete a group on all controllers (empty payload removes the entry).
+  async function deleteGroup(uiGroup) {
+    return appData.deleteGroup(uiGroup);
   }
 
   // A new empty scene ready for the timeline editor.
@@ -239,6 +256,7 @@ export function useGroupsScenesData() {
     load,
     saveScene,
     saveGroup,
+    deleteGroup,
     newScene,
     lightColor,
     currentInfo,

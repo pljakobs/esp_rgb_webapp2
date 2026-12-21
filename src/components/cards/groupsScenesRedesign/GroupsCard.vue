@@ -101,8 +101,55 @@
             <div class="text-caption text-grey q-ml-sm">
               {{ g.lights.length }} lights · ordered
             </div>
+            <q-btn
+              flat
+              dense
+              round
+              icon="edit"
+              class="q-ml-auto"
+              @click="startEditGroup(g)"
+            />
+            <q-btn flat dense round icon="delete" @click="deleteGroup(g)" />
           </div>
-          <div class="row q-gutter-sm q-mt-sm">
+          <div v-if="editingGroup?.id === g.id" class="q-mt-sm">
+            <div class="row items-center q-gutter-sm">
+              <q-input v-model="editingGroup.name" dense label="Group name" />
+              <q-btn color="primary" dense label="Save" @click="saveEditedGroup" />
+              <q-btn flat dense label="Cancel" @click="editingGroup = null" />
+            </div>
+            <div v-for="c in controllers" :key="c.id" class="q-mt-sm">
+              <div class="row items-center text-caption text-grey">
+                {{ c.name }}
+                <q-badge
+                  :color="c.online ? 'positive' : 'grey'"
+                  class="q-ml-sm"
+                  rounded
+                />
+              </div>
+              <div class="row q-gutter-sm q-mt-xs">
+                <div
+                  v-for="l in c.lights"
+                  :key="l.name"
+                  class="row items-center q-px-sm q-py-xs rounded-borders light-chip selectable"
+                  :class="{ selected: editingGroup.lights.includes(l.name) }"
+                  @click="toggleEditLight(l.name)"
+                >
+                  <span
+                    class="swatch q-mx-sm"
+                    :style="{ background: l.color }"
+                  ></span>
+                  {{ l.name }}
+                  <svgIcon
+                    v-if="editingGroup.lights.includes(l.name)"
+                    name="check"
+                    size="16px"
+                    class="q-ml-xs"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+          <div v-else class="row q-gutter-sm q-mt-sm">
             <div
               v-for="name in g.lights"
               :key="name"
@@ -130,8 +177,10 @@ import { useGroupsScenesData } from "./useGroupsScenesData";
 export default {
   name: "GroupsCard",
   setup() {
-    const { controllers, groups, lightColor, load, saveGroup } = useGroupsScenesData();
+    const { controllers, groups, lightColor, load, saveGroup, deleteGroup: deleteWireGroup } =
+      useGroupsScenesData();
     const newGroup = ref(null);
+    const editingGroup = ref(null);
 
     const startNewGroup = () => {
       newGroup.value = { id: "", name: "New Group", lights: [] };
@@ -157,9 +206,55 @@ export default {
       }
     };
 
+    const startEditGroup = (g) => {
+      editingGroup.value = { id: g.id, name: g.name, lights: [...g.lights] };
+    };
+
+    const toggleEditLight = (name) => {
+      if (!editingGroup.value) return;
+      const lights = editingGroup.value.lights;
+      const i = lights.indexOf(name);
+      if (i >= 0) lights.splice(i, 1);
+      else lights.push(name);
+    };
+
+    const saveEditedGroup = async () => {
+      const g = editingGroup.value;
+      if (!g) return;
+      try {
+        await saveGroup(g);
+        Notify.create({ type: "positive", message: `Group "${g.name}" saved` });
+        editingGroup.value = null;
+      } catch (e) {
+        Notify.create({ type: "negative", message: `Save failed: ${e.message ?? e}` });
+      }
+    };
+
+    const deleteGroup = async (g) => {
+      try {
+        await deleteWireGroup(g);
+        Notify.create({ type: "positive", message: `Group "${g.name}" deleted` });
+      } catch (e) {
+        Notify.create({ type: "negative", message: `Delete failed: ${e.message ?? e}` });
+      }
+    };
+
     load();
 
-    return { controllers, groups, lightColor, newGroup, startNewGroup, toggleLight, saveNewGroup };
+    return {
+      controllers,
+      groups,
+      lightColor,
+      newGroup,
+      editingGroup,
+      startNewGroup,
+      toggleLight,
+      saveNewGroup,
+      startEditGroup,
+      toggleEditLight,
+      saveEditedGroup,
+      deleteGroup,
+    };
   },
 };
 </script>
