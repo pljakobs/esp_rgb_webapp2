@@ -807,18 +807,17 @@ const emit = defineEmits(["back"]);
 .sidebar-slide-leave-to {
   transform: translateX(100%);
 }
-/* Narrow screens: dock the editor below the timeline instead of
-   overlaying it, so nothing gets covered. */
+/* Narrow screens: the editor slides in as a full-width right pane over
+   the whole viewport (the timeline column is too narrow to host it). */
 @media (max-width: 600px) {
   .block-editor {
-    position: static;
-    width: 100%;
-    margin-top: 12px;
-  }
-  .sidebar-slide-enter-from,
-  .sidebar-slide-leave-to {
-    transform: translateY(24px);
-    opacity: 0;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(420px, 92vw);
+    border-radius: 0;
+    z-index: 3000; /* above q-layout drawers */
   }
 }
 .timeline-scroll {
