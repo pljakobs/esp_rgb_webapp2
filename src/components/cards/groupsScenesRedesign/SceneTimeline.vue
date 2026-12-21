@@ -25,7 +25,7 @@
       <div class="text-caption text-grey">
         t = {{ playhead.toFixed(1) }}s / {{ duration }}s
       </div>
-      <q-btn color="primary" label="Apply" class="q-ml-auto" />
+      <q-btn color="primary" label="Apply" class="q-ml-auto" @click="apply" />
       <q-btn flat label="Capture as new…" />
       <q-btn flat label="Duplicate" />
     </div>
@@ -425,12 +425,16 @@
 
 <script setup>
 import { ref, computed, onUnmounted } from "vue";
-import { Dialog } from "quasar";
+import { Dialog, Notify } from "quasar";
 import colorPickerDialog from "src/components/Dialogs/colorPickerDialog.vue";
 import HsvSection from "src/components/cards/colorPickerSections/HsvSection.vue";
 import RawSection from "src/components/cards/colorPickerSections/RawSection.vue";
 import { lightProfile } from "src/services/virtualLights";
-import { mockPresets, mockControllers, lightColor } from "./mockData";
+import {
+  mockPresets as fallbackPresets,
+  mockControllers as fallbackControllers,
+  lightColor as fallbackLightColor,
+} from "./mockData";
 import {
   recomputeStarts,
   sceneEnd,
@@ -441,14 +445,24 @@ import {
   pickerResultToColor,
   colorToHex,
 } from "./sceneCommands";
+import { applySceneToControllers } from "./scenePlayback";
 
 const props = defineProps({
   scene: { type: Object, required: true },
+  // Real-data injection (useGroupsScenesData); falls back to the prototype
+  // fixtures so the component stays usable standalone.
+  controllers: { type: Array, default: null },
+  presets: { type: Array, default: null },
+  lightColor: { type: Function, default: null },
 });
-const emit = defineEmits(["back"]);
-    const sel = ref(null);
-    const editorOpen = ref(false);
-    const presets = mockPresets;
+const emit = defineEmits(["back", "apply", "saved"]);
+
+const controllers = computed(() => props.controllers ?? fallbackControllers);
+const presets = computed(() => props.presets ?? fallbackPresets);
+const lightColor = (name) => (props.lightColor ?? fallbackLightColor)(name);
+
+const sel = ref(null);
+const editorOpen = ref(false);
 
     const duration = computed(() => sceneEnd(props.scene));
     const rulerTicks = computed(() => {
@@ -632,7 +646,7 @@ const emit = defineEmits(["back"]);
     // control. The picked result is stored in the block in the picker's native
     // format (hsvct or raw) — no hex round-trip.
     const trackProfile = (lightName) => {
-      const resolved = resolveLight(lightName, mockControllers);
+      const resolved = resolveLight(lightName, controllers.value);
       const light = resolved?.controller?.lights?.[resolved.lightIndex];
       return lightProfile(light);
     };
@@ -640,7 +654,7 @@ const emit = defineEmits(["back"]);
     // legacy picker path). Drives the inline color controls in the editor.
     const selProfile = computed(() => {
       if (!sel.value) return null;
-      const resolved = resolveLight(sel.value.light, mockControllers);
+      const resolved = resolveLight(sel.value.light, controllers.value);
       if (!resolved) return null;
       return lightProfile(resolved.controller.lights[resolved.lightIndex]);
     });
@@ -677,6 +691,7 @@ const emit = defineEmits(["back"]);
     };
     const openColorPicker = (target) => {
       if (!sel.value) return;
+      const resolved = resolveLight(sel.value.light, controllers.value);
       const profile = trackProfile(sel.value.light);
       const singleChannel = profile.channels.length === 1;
       const current =
@@ -686,12 +701,23 @@ const emit = defineEmits(["back"]);
       // dialog offers HSV / RAW / Presets tabs, so a preset pick is possible
       // from here too.
       const type = current?.raw || singleChannel ? "RAW" : "HSV";
+      const dialogProps = {
+        type,
+        initialColor: pickerInitialColor(target),
+      };
+      // When the track light resolves to a real controller light, hand the
+      // dialog the advanced-mode props so the result carries light_id and the
+      // live light color can seed the picker.
+      if (resolved?.controller && resolved.controller.lights?.[resolved.lightIndex]) {
+        const light = resolved.controller.lights[resolved.lightIndex];
+        dialogProps.controller = resolved.controller;
+        dialogProps.info = resolved.controller.info;
+        dialogProps.lights = resolved.controller.lights;
+        dialogProps.initialLightId = light.id;
+      }
       Dialog.create({
         component: colorPickerDialog,
-        componentProps: {
-          type,
-          initialColor: pickerInitialColor(target),
-        },
+        componentProps: dialogProps,
       }).onOk((result) => {
         const color = pickerResultToColor(result);
         if (!color || !sel.value) return;
@@ -725,7 +751,7 @@ const emit = defineEmits(["back"]);
     // Testing aid: show the firmware `cmds` entries generated for each track
     // below its lane, so the wire format is visible while authoring.
     const trackCmds = (t) => {
-      const resolved = resolveLight(t.light, mockControllers);
+      const resolved = resolveLight(t.light, controllers.value);
       return trackToCmds(t, resolved?.lightIndex ?? -1);
     };
     const formatCmd = (c) => {
@@ -743,7 +769,7 @@ const emit = defineEmits(["back"]);
 
     // Firmware queue ceiling per controller SoC (ESP32: 100, ESP8266: 20).
     const queueLimit = (t) => {
-      const resolved = resolveLight(t.light, mockControllers);
+      const resolved = resolveLight(t.light, controllers.value);
       return queueLimitFor(resolved?.controller);
     };
     const atQueueLimit = (t) => t.blocks.length >= queueLimit(t);
@@ -774,6 +800,36 @@ const emit = defineEmits(["back"]);
       playhead.value = 0;
     };
     onUnmounted(() => clearInterval(timer));
+
+    // Apply: send the scene's commands to every controller that owns a track
+    // light. The parent owns persistence; we only emit so it can save first.
+    const applying = ref(false);
+    const apply = async () => {
+      if (applying.value) return;
+      applying.value = true;
+      try {
+        const results = await applySceneToControllers(props.scene, controllers.value);
+        const failed = results.filter((r) => !r.ok);
+        if (failed.length === 0) {
+          Notify.create({
+            type: "positive",
+            message: `Applied "${props.scene.name}" to ${results.length} controller${results.length === 1 ? "" : "s"}`,
+          });
+        } else {
+          Notify.create({
+            type: "warning",
+            message: `Applied to ${results.length - failed.length}, failed on ${failed.length}: ${failed
+              .map((f) => f.error ?? f.controllerId)
+              .join(", ")}`,
+          });
+        }
+        emit("apply", results);
+      } catch (e) {
+        Notify.create({ type: "negative", message: `Apply failed: ${e.message ?? e}` });
+      } finally {
+        applying.value = false;
+      }
+    };
 
 </script>
 

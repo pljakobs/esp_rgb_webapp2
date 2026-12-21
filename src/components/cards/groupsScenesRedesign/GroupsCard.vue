@@ -2,12 +2,23 @@
   <div>
     <div class="row items-center q-mb-md">
       <div class="text-subtitle1">Groups</div>
-      <q-btn color="primary" dense class="q-ml-auto">
+      <q-btn color="primary" dense class="q-ml-auto" @click="startNewGroup">
         <template v-slot:default>
           <svgIcon name="add" size="18px" />
           <span class="q-ml-sm">New Group</span>
         </template>
       </q-btn>
+    </div>
+    <div v-if="newGroup" class="group-box q-mb-md q-pa-md rounded-borders">
+      <div class="row items-center q-gutter-sm">
+        <q-input v-model="newGroup.name" dense label="Group name" />
+        <q-btn color="primary" dense label="Save" @click="saveNewGroup" />
+        <q-btn flat dense label="Cancel" @click="newGroup = null" />
+      </div>
+      <div class="text-caption text-grey q-mt-sm">
+        Membership is derived from the lights on each controller; add lights to
+        a controller first, then save the group.
+      </div>
     </div>
     <div class="row q-col-gutter-md">
       <!-- Light inventory, grouped by controller -->
@@ -77,12 +88,35 @@
 </template>
 
 <script>
-import { mockControllers, mockGroups, lightColor } from "./mockData";
+import { ref } from "vue";
+import { Notify } from "quasar";
+import { useGroupsScenesData } from "./useGroupsScenesData";
 
 export default {
   name: "GroupsCard",
   setup() {
-    return { controllers: mockControllers, groups: mockGroups, lightColor };
+    const { controllers, groups, lightColor, load, saveGroup } = useGroupsScenesData();
+    const newGroup = ref(null);
+
+    const startNewGroup = () => {
+      newGroup.value = { id: "", name: "New Group", lights: [] };
+    };
+
+    const saveNewGroup = async () => {
+      const g = newGroup.value;
+      if (!g) return;
+      try {
+        await saveGroup({ ...g, id: g.id || `group-${Date.now()}` });
+        Notify.create({ type: "positive", message: `Group "${g.name}" saved` });
+        newGroup.value = null;
+      } catch (e) {
+        Notify.create({ type: "negative", message: `Save failed: ${e.message ?? e}` });
+      }
+    };
+
+    load();
+
+    return { controllers, groups, lightColor, newGroup, startNewGroup, saveNewGroup };
   },
 };
 </script>
