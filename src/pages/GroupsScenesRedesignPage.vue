@@ -1,5 +1,5 @@
 <template>
-  <div class="interaction-page">
+  <div class="interaction-page q-pa-md">
     <div class="row items-center q-mb-md">
       <div class="text-h6">Groups &amp; Scenes — redesign prototype</div>
       <q-btn
