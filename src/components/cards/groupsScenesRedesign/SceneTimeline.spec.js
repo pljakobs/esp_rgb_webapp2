@@ -50,9 +50,9 @@ function makeScene() {
       {
         light: "led-tr:1",
         blocks: [
-          { label: "a", color: "#ff0000", start: 0, dur: 10, trans: 1 },
-          { label: "b", color: "#00ff00", start: 10, dur: 10, trans: 1 },
-          { label: "c", color: "#0000ff", start: 20, dur: 10, trans: 1 },
+          { label: "a", color: { hsv: { h: 0, s: 100, v: 100 } }, start: 0, dur: 10, trans: 1 },
+          { label: "b", color: { hsv: { h: 120, s: 100, v: 100 } }, start: 10, dur: 10, trans: 1 },
+          { label: "c", color: { hsv: { h: 240, s: 100, v: 100 } }, start: 20, dur: 10, trans: 1 },
         ],
       },
     ],
@@ -126,20 +126,20 @@ describe("SceneTimeline block drag & drop", () => {
     const wrapper = timeline(scene);
 
     wrapper.vm.selectBlock("led-tr:1", 0);
-    wrapper.vm.setFrom("#123456");
+    wrapper.vm.setFrom({ hsv: { h: 210, s: 80, v: 34 } });
     wrapper.vm.setDir(1);
 
     const b = scene.tracks[0].blocks[0];
-    expect(b.from).toBe("#123456");
+    expect(b.from).toEqual({ hsv: { h: 210, s: 80, v: 34 } });
     expect(b.dir).toBe(1);
     // The cmd chip reflects the from/to fade and reverse direction.
     await wrapper.vm.$nextTick();
     const chip = wrapper.findAll(".cmd-chip")[0].text();
-    expect(chip).toContain("from rgb(18,52,86)");
+    expect(chip).toContain("from hsv(210,80,34)");
     expect(chip).toContain("dir:rev");
 
-    // Clearing the from color removes rawFrom again.
-    wrapper.vm.setFrom("");
+    // Clearing the from color removes the nested from again.
+    wrapper.vm.setFrom(null);
     expect(scene.tracks[0].blocks[0].from).toBe(null);
     wrapper.unmount();
   });
@@ -150,8 +150,8 @@ describe("SceneTimeline block drag & drop", () => {
 
     const chips = wrapper.findAll(".cmd-chip");
     expect(chips).toHaveLength(3);
-    expect(chips[0].text()).toContain("a: rgb(255,0,0) ramp 1000ms");
-    expect(chips[2].text()).toContain("c: rgb(0,0,255) ramp 1000ms");
+    expect(chips[0].text()).toContain("a: hsv(0,100,100) ramp 1000ms");
+    expect(chips[2].text()).toContain("c: hsv(240,100,100) ramp 1000ms");
     wrapper.unmount();
   });
 
@@ -215,7 +215,7 @@ describe("SceneTimeline block drag & drop", () => {
     const scene = makeScene();
     scene.tracks.push({
       light: "Window",
-      blocks: [{ label: "x", color: "#ffffff", start: 0, dur: 5, trans: 0 }],
+      blocks: [{ label: "x", color: { hsv: { h: 0, s: 0, v: 100 } }, start: 0, dur: 5, trans: 0 }],
     });
     const wrapper = timeline(scene);
 
@@ -254,7 +254,7 @@ describe("SceneTimeline block drag & drop", () => {
     wrapper.unmount();
   });
 
-  it("opens the profile-aware picker and applies the picked color", async () => {
+  it("opens the profile-aware picker and stores the picked color natively", async () => {
     const scene = makeScene();
     const wrapper = timeline(scene);
     const getOnOk = captureDialogOk();
@@ -265,44 +265,61 @@ describe("SceneTimeline block drag & drop", () => {
     expect(mocks.dialogCreate).toHaveBeenCalledTimes(1);
     expect(mocks.dialogCreate.mock.calls[0][0].componentProps.type).toBe("HSV");
     getOnOk()({ hsv: { h: 120, s: 100, v: 100 } });
-    expect(scene.tracks[0].blocks[0].color).toBe("#00ff00");
+    // The block stores the picker's native hsvct format, not a hex swatch.
+    expect(scene.tracks[0].blocks[0].color).toEqual({
+      hsv: { h: 120, s: 100, v: 100 },
+    });
 
-    // A tunable-white light keeps the HSV picker (brightness + CT sliders).
+    // A tunable-white light keeps the HSV picker (brightness + CT sliders);
+    // the emitted ct rides along in the stored hsvct color.
     wrapper.vm.openColorPicker("from");
     expect(mocks.dialogCreate.mock.calls[1][0].componentProps.type).toBe("HSV");
-    getOnOk()({ hsv: { h: 0, s: 0, v: 80 } });
-    expect(scene.tracks[0].blocks[0].from).toBe("#cccccc");
+    getOnOk()({ hsv: { h: 0, s: 0, v: 80 }, ct: 3000 });
+    expect(scene.tracks[0].blocks[0].from).toEqual({
+      hsv: { h: 0, s: 0, v: 80, ct: 3000 },
+    });
 
-    // A single-channel light (Strip A) gets the brightness-only RAW picker.
+    // A single-channel light (Strip A) gets the brightness-only RAW picker;
+    // the indexed raw result is normalized to named channels.
     scene.tracks.push({
       light: "Strip A",
-      blocks: [{ label: "s", color: "#66e0c2", start: 0, dur: 5, trans: 0 }],
+      blocks: [{ label: "s", color: { raw: { r: 102, g: 224, b: 194, ww: 0, cw: 0 } }, start: 0, dur: 5, trans: 0 }],
     });
     wrapper.vm.selectBlock("Strip A", 0);
     wrapper.vm.openColorPicker("to");
     expect(mocks.dialogCreate.mock.calls[2][0].componentProps.type).toBe("RAW");
     getOnOk()({ raw: [512] });
-    expect(scene.tracks[1].blocks[0].color).toBe("#808080");
+    expect(scene.tracks[1].blocks[0].color).toEqual({
+      raw: { r: 512, g: 0, b: 0, ww: 0, cw: 0 },
+    });
     wrapper.unmount();
   });
 
-  it("seeds the picker from the block's current color", () => {
+  it("seeds the picker from the block's current color, keeping its format", () => {
     const scene = makeScene();
     const wrapper = timeline(scene);
     captureDialogOk();
 
     wrapper.vm.selectBlock("led-tr:1", 0);
     wrapper.vm.openColorPicker("to");
-    // Block color #ff0000 -> hsv(0, 100, 100).
+    // Block color hsv(0, 100, 100) seeds the HSV picker directly.
     expect(mocks.dialogCreate.mock.calls[0][0].componentProps.initialColor).toEqual({
       hsv: { h: 0, s: 100, v: 100 },
     });
 
-    // The from-color seeds from `from` when set, else white.
-    wrapper.vm.setFrom("#0000ff");
+    // The from-color seeds from `from` when set, else neutral white.
+    wrapper.vm.setFrom({ hsv: { h: 240, s: 100, v: 100 } });
     wrapper.vm.openColorPicker("from");
     expect(mocks.dialogCreate.mock.calls[1][0].componentProps.initialColor).toEqual({
       hsv: { h: 240, s: 100, v: 100 },
+    });
+
+    // A raw endpoint seeds the RAW picker and keeps the RAW picker type.
+    wrapper.vm.setFrom({ raw: { r: 10, g: 20, b: 30, ww: 0, cw: 0 } });
+    wrapper.vm.openColorPicker("from");
+    expect(mocks.dialogCreate.mock.calls[2][0].componentProps.type).toBe("RAW");
+    expect(mocks.dialogCreate.mock.calls[2][0].componentProps.initialColor).toEqual({
+      raw: { r: 10, g: 20, b: 30, ww: 0, cw: 0 },
     });
     wrapper.unmount();
   });

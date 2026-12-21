@@ -11,7 +11,8 @@ import {
   presetToCommands,
   queueLimitFor,
   QUEUE_LIMITS,
-  pickerResultToHex,
+  pickerResultToColor,
+  colorToHex,
 } from "./sceneCommands";
 import { mockControllers, mockScenes } from "./mockData";
 
@@ -34,46 +35,72 @@ describe("resolveLight", () => {
 });
 
 describe("blockToCommand", () => {
-  it("maps a block to a fade command with ramp in ms", () => {
+  it("maps an hsvct block to a fade command with ramp in ms", () => {
     const cmd = blockToCommand({
       label: "Dim",
-      color: "#ffb26b",
+      color: { hsv: { h: 28, s: 58, v: 100, ct: 2700 } },
       start: 10,
       dur: 10,
       trans: 3,
     });
     expect(cmd.cmd).toBe("fade");
-    expect(cmd.ramp).toBe(3000);
-    expect(cmd.queue).toBe("back");
+    expect(cmd.t).toBe(3000);
+    expect(cmd.q).toBe("back");
     expect(cmd.name).toBe("Dim");
-    expect(cmd.raw).toEqual({ r: 255, g: 178, b: 107, ww: 0, cw: 0 });
+    expect(cmd.hsv).toEqual({ h: 28, s: 58, v: 100, ct: 2700 });
+    expect(cmd).not.toHaveProperty("raw");
+  });
+
+  it("maps a raw block to a raw fade command", () => {
+    const cmd = blockToCommand({
+      color: { raw: { r: 102, g: 224, b: 194, ww: 0, cw: 0 } },
+      dur: 5,
+    });
+    expect(cmd.raw).toEqual({ r: 102, g: 224, b: 194, ww: 0, cw: 0 });
+    expect(cmd).not.toHaveProperty("hsv");
   });
 
   it("treats a missing fade as instant", () => {
-    const cmd = blockToCommand({ color: "#fff3d6", dur: 5 });
-    expect(cmd.ramp).toBe(0);
+    const cmd = blockToCommand({ color: { hsv: { h: 0, s: 0, v: 100 } }, dur: 5 });
+    expect(cmd.t).toBe(0);
   });
 
-  it("maps an explicit start point to rawFrom (from/to fade)", () => {
+  it("maps an explicit hsvct start point to hsv.from (from/to fade)", () => {
     const cmd = blockToCommand({
-      color: "#00ff00",
-      from: "#ff0000",
+      color: { hsv: { h: 120, s: 100, v: 100 } },
+      from: { hsv: { h: 0, s: 100, v: 100 } },
       dur: 5,
       trans: 2,
     });
-    expect(cmd.raw).toEqual({ r: 0, g: 255, b: 0, ww: 0, cw: 0 });
-    expect(cmd.rawFrom).toEqual({ r: 255, g: 0, b: 0, ww: 0, cw: 0 });
+    expect(cmd.hsv).toEqual({ h: 120, s: 100, v: 100, from: { h: 0, s: 100, v: 100 } });
   });
 
-  it("omits rawFrom when no start point is set", () => {
-    const cmd = blockToCommand({ color: "#00ff00", dur: 5 });
-    expect(cmd).not.toHaveProperty("rawFrom");
+  it("maps an explicit raw start point to raw.from (from/to fade)", () => {
+    const cmd = blockToCommand({
+      color: { raw: { r: 0, g: 255, b: 0, ww: 0, cw: 0 } },
+      from: { raw: { r: 255, g: 0, b: 0, ww: 0, cw: 0 } },
+      dur: 5,
+    });
+    expect(cmd.raw).toEqual({
+      r: 0,
+      g: 255,
+      b: 0,
+      ww: 0,
+      cw: 0,
+      from: { r: 255, g: 0, b: 0, ww: 0, cw: 0 },
+    });
   });
 
-  it("maps reverse direction to the firmware direction field", () => {
-    expect(blockToCommand({ color: "#00ff00", dir: 1, dur: 5 }).direction).toBe(1);
-    expect(blockToCommand({ color: "#00ff00", dir: 0, dur: 5 })).not.toHaveProperty("direction");
-    expect(blockToCommand({ color: "#00ff00", dur: 5 })).not.toHaveProperty("direction");
+  it("omits the nested from when no start point is set", () => {
+    const cmd = blockToCommand({ color: { hsv: { h: 0, s: 0, v: 100 } }, dur: 5 });
+    expect(cmd.hsv).not.toHaveProperty("from");
+  });
+
+  it("maps reverse direction to the firmware d field", () => {
+    const color = { hsv: { h: 120, s: 100, v: 100 } };
+    expect(blockToCommand({ color, dir: 1, dur: 5 }).d).toBe(1);
+    expect(blockToCommand({ color, dir: 0, dur: 5 })).not.toHaveProperty("d");
+    expect(blockToCommand({ color, dur: 5 })).not.toHaveProperty("d");
   });
 });
 
@@ -82,18 +109,18 @@ describe("trackToCmds", () => {
     const track = {
       light: "Ceiling",
       blocks: [
-        { label: "Warm", color: "#ffb26b", start: 0, dur: 10, trans: 0 },
-        { label: "Dim", color: "#8a5a2e", start: 10, dur: 10, trans: 3 },
+        { label: "Warm", color: { hsv: { h: 28, s: 58, v: 100 } }, start: 0, dur: 10, trans: 0 },
+        { label: "Dim", color: { hsv: { h: 28, s: 66, v: 54 } }, start: 10, dur: 10, trans: 3 },
       ],
     };
     const cmds = trackToCmds(track, 0);
     expect(cmds).toHaveLength(2);
     expect(cmds.every((c) => c.light === 0)).toBe(true);
-    expect(cmds.map((c) => c.ramp)).toEqual([0, 3000]);
+    expect(cmds.map((c) => c.t)).toEqual([0, 3000]);
   });
 
   it("omits the light field for the implicit single light", () => {
-    const track = { light: "Main", blocks: [{ color: "#e8a0ff", dur: 5 }] };
+    const track = { light: "Main", blocks: [{ color: { hsv: { h: 300, s: 37, v: 100 } }, dur: 5 }] };
     const cmds = trackToCmds(track, -1);
     expect(cmds[0]).not.toHaveProperty("light");
   });
@@ -113,10 +140,10 @@ describe("sceneToControllerPayloads", () => {
   it("skips tracks whose light cannot be resolved", () => {
     const scene = {
       tracks: [
-        { light: "Ghost", blocks: [{ color: "#000000", dur: 1 }] },
+        { light: "Ghost", blocks: [{ color: { hsv: { h: 0, s: 0, v: 0 } }, dur: 1 }] },
         {
           light: "Main",
-          blocks: [{ color: "#e8a0ff", dur: 1 }],
+          blocks: [{ color: { hsv: { h: 300, s: 37, v: 100 } }, dur: 1 }],
         },
       ],
     };
@@ -199,32 +226,60 @@ describe("recomputeStarts", () => {
 describe("presetToCommands", () => {
   it("a preset is a single-block command series", () => {
     const cmds = presetToCommands(
-      { name: "Warm White", color: "#fff3d6", fade: 2 },
+      { name: "Warm White", color: { hsv: { h: 45, s: 16, v: 100, ct: 3000 } }, fade: 2 },
       1,
     );
     expect(cmds).toHaveLength(1);
-    expect(cmds[0].ramp).toBe(2000);
+    expect(cmds[0].t).toBe(2000);
     expect(cmds[0].light).toBe(1);
     expect(cmds[0].name).toBe("Warm White");
+    expect(cmds[0].hsv).toEqual({ h: 45, s: 16, v: 100, ct: 3000 });
   });
 });
 
-describe("pickerResultToHex", () => {
-  it("converts an HSV picker result to a hex swatch", () => {
-    expect(pickerResultToHex({ hsv: { h: 0, s: 100, v: 100 } })).toBe("#ff0000");
-    expect(pickerResultToHex({ hsv: { h: 120, s: 100, v: 100 } })).toBe("#00ff00");
-    expect(pickerResultToHex({ hsv: { h: 0, s: 0, v: 50 } })).toBe("#808080");
+describe("pickerResultToColor", () => {
+  it("keeps an HSV picker result in its native hsvct format", () => {
+    expect(
+      pickerResultToColor({ hsv: { h: 28, s: 58, v: 100 }, ct: 2700 }),
+    ).toEqual({ hsv: { h: 28, s: 58, v: 100, ct: 2700 } });
+    expect(pickerResultToColor({ hsv: { h: 0, s: 0, v: 50 } })).toEqual({
+      hsv: { h: 0, s: 0, v: 50 },
+    });
   });
 
-  it("maps a single-channel RAW result to a grey brightness swatch", () => {
-    expect(pickerResultToHex({ raw: [1023] })).toBe("#ffffff");
-    expect(pickerResultToHex({ raw: [512] })).toBe("#808080");
-    expect(pickerResultToHex({ raw: [0] })).toBe("#000000");
+  it("keeps a named RAW picker result in its native format", () => {
+    expect(
+      pickerResultToColor({ raw: { r: 10, g: 20, b: 30, ww: 40, cw: 50 } }),
+    ).toEqual({ raw: { r: 10, g: 20, b: 30, ww: 40, cw: 50 } });
+  });
+
+  it("normalizes a single-channel indexed RAW result", () => {
+    expect(pickerResultToColor({ raw: [512] })).toEqual({
+      raw: { r: 512, g: 0, b: 0, ww: 0, cw: 0 },
+    });
   });
 
   it("returns null for empty or unknown results", () => {
-    expect(pickerResultToHex(null)).toBeNull();
-    expect(pickerResultToHex({})).toBeNull();
+    expect(pickerResultToColor(null)).toBeNull();
+    expect(pickerResultToColor({})).toBeNull();
+  });
+});
+
+describe("colorToHex", () => {
+  it("converts an hsvct color to a display hex", () => {
+    expect(colorToHex({ hsv: { h: 0, s: 100, v: 100 } })).toBe("#ff0000");
+    expect(colorToHex({ hsv: { h: 120, s: 100, v: 100 } })).toBe("#00ff00");
+    expect(colorToHex({ hsv: { h: 0, s: 0, v: 50 } })).toBe("#808080");
+  });
+
+  it("approximates a raw color by its RGB channels", () => {
+    expect(colorToHex({ raw: { r: 255, g: 0, b: 0, ww: 0, cw: 0 } })).toBe("#ff0000");
+    expect(colorToHex({ raw: { r: 0, g: 0, b: 0, ww: 255, cw: 0 } })).toBe("#000000");
+  });
+
+  it("returns null for empty colors", () => {
+    expect(colorToHex(null)).toBeNull();
+    expect(colorToHex({})).toBeNull();
   });
 });
 

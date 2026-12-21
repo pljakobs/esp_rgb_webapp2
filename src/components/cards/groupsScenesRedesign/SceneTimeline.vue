@@ -107,7 +107,7 @@
                     dragging: drag && drag.light === t.light && drag.i === i,
                     'open-end': i === t.blocks.length - 1,
                   }"
-                  :style="{ background: b.color, left: pct(b.start), width: pct(blockEnd(t, i, duration) - b.start) }"
+                  :style="{ background: colorToHex(b.color), left: pct(b.start), width: pct(blockEnd(t, i, duration) - b.start) }"
                   @click="selectBlock(t.light, i)"
                   @pointerdown="onBlockPointerDown($event, t.light, i)"
                   @contextmenu.prevent="openBlockMenu($event, t.light, i)"
@@ -192,19 +192,34 @@
               From color
               <q-tooltip>
                 Explicit start point (from/to fade). Empty = fade from the
-                light's current color (firmware default).
+                light's current color (firmware default). Must use the same
+                format (hsvct or raw) as the end point: there is no direct
+                conversion between them.
               </q-tooltip>
             </div>
-            <div class="row q-gutter-xs q-mt-xs">
-              <q-input
-                :model-value="sel.b.from ?? ''"
+            <div class="row q-gutter-xs q-mt-xs items-center">
+              <div
+                class="picker cursor-pointer"
+                :class="{ 'picker-empty': !sel.b.from }"
+                :style="{ background: colorToHex(sel.b.from) ?? 'transparent' }"
+                :title="sel.b.from ? 'Pick from color' : 'Set from color'"
+                @click="openColorPicker('from')"
+              ></div>
+              <div class="text-caption col">
+                {{ colorSummary(sel.b.from) ?? "current color" }}
+              </div>
+              <q-btn
+                v-if="sel.b.from"
                 dense
-                outlined
-                placeholder="current color"
-                clearable
-                class="col"
-                @update:model-value="setFrom($event)"
-              />
+                flat
+                color="negative"
+                :aria-label="'Clear from color'"
+                @click="setFrom(null)"
+              >
+                <template v-slot:default>
+                  <svgIcon name="close" size="16px" />
+                </template>
+              </q-btn>
               <q-btn
                 dense
                 outline
@@ -213,29 +228,25 @@
                 @click="openColorPicker('from')"
               >
                 <template v-slot:default>
-                  <svgIcon name="palette" size="16px" />
+                  <svgIcon name="palette_outlined" size="16px" />
                 </template>
               </q-btn>
             </div>
-            <div
-              v-if="sel.b.from"
-              class="picker q-mt-xs"
-              :style="{ background: sel.b.from }"
-            ></div>
           </div>
           <div class="q-mt-md">
             <div class="text-caption text-grey">
               To color (end point)
             </div>
-            <div class="row q-gutter-xs q-mt-xs">
-              <q-input
-                v-model="sel.b.color"
-                dense
-                outlined
-                placeholder="#rrggbb"
-                class="col"
-                @update:model-value="onEdited"
-              />
+            <div class="row q-gutter-xs q-mt-xs items-center">
+              <div
+                class="picker cursor-pointer"
+                :style="{ background: colorToHex(sel.b.color) }"
+                title="Pick to color"
+                @click="openColorPicker('to')"
+              ></div>
+              <div class="text-caption col">
+                {{ colorSummary(sel.b.color) }}
+              </div>
               <q-btn
                 dense
                 outline
@@ -244,14 +255,10 @@
                 @click="openColorPicker('to')"
               >
                 <template v-slot:default>
-                  <svgIcon name="palette" size="16px" />
+                  <svgIcon name="palette_outlined" size="16px" />
                 </template>
               </q-btn>
             </div>
-            <div
-              class="picker q-mt-xs"
-              :style="{ background: sel.b.color }"
-            ></div>
           </div>
           <div class="q-mt-md">
             <div class="text-caption text-grey">
@@ -283,7 +290,7 @@
               <q-badge
                 v-for="p in presets"
                 :key="p.name"
-                :color="p.color"
+                :color="colorToHex(p.color)"
                 clickable
                 class="preset-swatch"
                 @click="applyPreset(p)"
@@ -373,7 +380,7 @@
 
 <script setup>
 import { ref, computed, onUnmounted } from "vue";
-import { Dialog, colors } from "quasar";
+import { Dialog } from "quasar";
 import colorPickerDialog from "src/components/Dialogs/colorPickerDialog.vue";
 import { lightProfile } from "src/services/virtualLights";
 import { mockPresets, mockControllers, lightColor } from "./mockData";
@@ -384,10 +391,9 @@ import {
   resolveLight,
   queueLimitFor,
   trackToCmds,
-  pickerResultToHex,
+  pickerResultToColor,
+  colorToHex,
 } from "./sceneCommands";
-
-const { hexToRgb, rgbToHsv } = colors;
 
 const props = defineProps({
   scene: { type: Object, required: true },
@@ -433,7 +439,7 @@ const emit = defineEmits(["back"]);
       const last = t.blocks[t.blocks.length - 1];
       t.blocks.push({
         label: "New",
-        color: last?.color ?? "#fff3d6",
+        color: last?.color ?? { hsv: { h: 45, s: 16, v: 100, ct: 3000 } },
         from: null,
         dir: 0,
         start: 0,
@@ -559,6 +565,7 @@ const emit = defineEmits(["back"]);
       selectBlock(d.light, d.i);
     };
 
+    // A preset applies its native color (hsvct or raw) to the block.
     const applyPreset = (p) => {
       if (!sel.value) return;
       sel.value.b.color = p.color;
@@ -575,37 +582,62 @@ const emit = defineEmits(["back"]);
     // RawSection) via colorPickerDialog, driven by the track light's profile:
     // RGB lights get the HSV wheel, tunable-white lights the brightness + CT
     // sliders, single-channel lights a brightness-only control. The picked
-    // result is converted back to the block's hex swatch.
+    // result is stored in the block in the picker's native format (hsvct or
+    // raw) — no hex round-trip.
     const trackProfile = (lightName) => {
       const resolved = resolveLight(lightName, mockControllers);
       const light = resolved?.controller?.lights?.[resolved.lightIndex];
       return lightProfile(light);
     };
+    // Seed the picker from the endpoint's current color, keeping its format:
+    // an hsvct endpoint seeds the HSV picker, a raw endpoint the RAW picker.
     const pickerInitialColor = (target) => {
-      const hex = target === "from" ? sel.value?.b.from : sel.value?.b.color;
-      const rgb = hexToRgb(hex ?? "#ffffff");
-      const hsv = rgbToHsv(rgb);
-      return { hsv: { h: hsv.h, s: hsv.s, v: hsv.v } };
+      const color =
+        target === "from" ? sel.value?.b.from : sel.value?.b.color;
+      if (color?.hsv) {
+        return { hsv: { h: color.hsv.h ?? 0, s: color.hsv.s ?? 0, v: color.hsv.v ?? 0, ...(color.hsv.ct !== undefined ? { ct: color.hsv.ct } : {}) } };
+      }
+      if (color?.raw) return { raw: color.raw };
+      return { hsv: { h: 0, s: 0, v: 100 } };
     };
     const openColorPicker = (target) => {
       if (!sel.value) return;
       const profile = trackProfile(sel.value.light);
       const singleChannel = profile.channels.length === 1;
+      const current =
+        target === "from" ? sel.value?.b.from : sel.value?.b.color;
+      // A raw endpoint keeps the RAW picker; otherwise the profile decides
+      // (single-channel lights use the brightness-only HSV control).
+      const type = current?.raw || singleChannel ? "RAW" : "HSV";
       Dialog.create({
         component: colorPickerDialog,
         componentProps: {
-          type: singleChannel ? "RAW" : "HSV",
+          type,
           initialColor: pickerInitialColor(target),
         },
       }).onOk((result) => {
-        const hex = pickerResultToHex(result);
-        if (!hex || !sel.value) return;
-        if (target === "from") setFrom(hex);
+        const color = pickerResultToColor(result);
+        if (!color || !sel.value) return;
+        if (target === "from") setFrom(color);
         else {
-          sel.value.b.color = hex;
+          sel.value.b.color = color;
           onEdited();
         }
       });
+    };
+    // Short human-readable summary of a block color for the editor rows.
+    const colorSummary = (color) => {
+      if (!color) return null;
+      if (color.hsv) {
+        const { h, s, v, ct } = color.hsv;
+        const base = `hsv(${Math.round(h)}, ${Math.round(s)}, ${Math.round(v)})`;
+        return ct !== undefined ? `${base} · ${Math.round(ct)}K` : base;
+      }
+      if (color.raw) {
+        const { r, g, b, ww, cw } = color.raw;
+        return `raw(${r}, ${g}, ${b}, ${ww}, ${cw})`;
+      }
+      return null;
     };
     const setDir = (val) => {
       if (!sel.value) return;
@@ -620,14 +652,16 @@ const emit = defineEmits(["back"]);
       return trackToCmds(t, resolved?.lightIndex ?? -1);
     };
     const formatCmd = (c) => {
-      const raw = c.raw;
-      const target = `rgb(${raw.r},${raw.g},${raw.b})`;
-      const from = c.rawFrom
-        ? ` from rgb(${c.rawFrom.r},${c.rawFrom.g},${c.rawFrom.b})`
-        : "";
-      const dir = c.direction === 1 ? " dir:rev" : "";
+      const fmt = (v) =>
+        v.hsv
+          ? `hsv(${v.hsv.h},${v.hsv.s},${v.hsv.v}${v.hsv.ct !== undefined ? "," + v.hsv.ct : ""})`
+          : `raw(${v.r},${v.g},${v.b},${v.ww},${v.cw})`;
+      const fromSrc = c.hsv?.from ?? c.raw?.from;
+      const target = c.hsv ? fmt({ hsv: c.hsv }) : fmt(c.raw);
+      const from = fromSrc ? ` from ${fmt({ hsv: fromSrc })}` : "";
+      const dir = c.d === 1 ? " dir:rev" : "";
       const light = c.light !== undefined ? ` light:${c.light}` : "";
-      return `${c.name ?? "?"}: ${target}${from} ramp ${c.ramp}ms${dir}${light}`;
+      return `${c.name ?? "?"}: ${target}${from} ramp ${c.t}ms${dir}${light}`;
     };
 
     // Firmware queue ceiling per controller SoC (ESP32: 100, ESP8266: 20).
@@ -821,9 +855,14 @@ const emit = defineEmits(["back"]);
   display: inline-block;
 }
 .picker {
-  height: 90px;
-  border-radius: 8px;
+  width: 44px;
+  height: 30px;
+  flex: 0 0 auto;
+  border-radius: 6px;
   border: 1px solid rgba(128, 128, 128, 0.4);
+}
+.picker-empty {
+  border-style: dashed;
 }
 .preset-swatch {
   width: 30px;

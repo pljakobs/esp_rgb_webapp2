@@ -36,30 +36,48 @@ export function resolveLight(lightName, controllers) {
   return null;
 }
 
-// Prototype-only: map a swatch hex to RAW channels. Production will carry HSV
-// or RAW directly in the block (see block shape below); the mock data predates
-// that, so unknown hexes fall back to a neutral warm white.
-export function hexToRaw(hex) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? "");
-  if (!m) return { r: 255, g: 243, b: 214, ww: 0, cw: 0 };
-  const n = parseInt(m[1], 16);
-  return {
-    r: (n >> 16) & 255,
-    g: (n >> 8) & 255,
-    b: n & 255,
-    ww: 0,
-    cw: 0,
-  };
-}
-
-// Map a picker result back to the block's hex swatch. HSV results (RGB and
-// tunable-white lights) convert via HSV -> RGB; single-channel RAW results are
-// shown as a grey brightness swatch. `rawMax` is the controller's RAW ceiling
-// (classic 10-bit 1023 when not advertised).
-export function pickerResultToHex(result, rawMax = 1023) {
+// Normalize a picker result into the block's native color format. The picker
+// semantics define the format: the HSV picker emits hsvct (stored as
+// `{ hsv: {h, s, v, ct?} }`), the RAW picker emits raw channels (stored as
+// `{ raw: {r, g, b, ww, cw} }`), and the preset picker emits the preset.
+// Single-channel lights emit `{ raw: [level] }` (indexed), normalized to the
+// first channel.
+export function pickerResultToColor(result) {
   if (!result) return null;
   if (result.hsv) {
-    const { h, s, v } = result.hsv;
+    const hsv = {
+      h: result.hsv.h ?? 0,
+      s: result.hsv.s ?? 0,
+      v: result.hsv.v ?? 0,
+    };
+    if (result.hsv.ct !== undefined) hsv.ct = result.hsv.ct;
+    else if (result.ct !== undefined) hsv.ct = result.ct;
+    return { hsv };
+  }
+  if (Array.isArray(result.raw)) {
+    return { raw: { r: result.raw[0] ?? 0, g: 0, b: 0, ww: 0, cw: 0 } };
+  }
+  if (result.raw && typeof result.raw === "object") {
+    return {
+      raw: {
+        r: result.raw.r ?? 0,
+        g: result.raw.g ?? 0,
+        b: result.raw.b ?? 0,
+        ww: result.raw.ww ?? 0,
+        cw: result.raw.cw ?? 0,
+      },
+    };
+  }
+  return null;
+}
+
+// Display-only hex for a block color (timeline blocks, swatches). HSV colors
+// convert via HSV -> RGB; RAW colors approximate the RGB channels (white/cw
+// channels are not visible in a plain swatch).
+export function colorToHex(color) {
+  if (!color) return null;
+  if (color.hsv) {
+    const { h, s, v } = color.hsv;
     const n = hsvToRgb({ h: h ?? 0, s: s ?? 0, v: v ?? 0 });
     return (
       "#" +
@@ -68,12 +86,13 @@ export function pickerResultToHex(result, rawMax = 1023) {
         .join("")
     );
   }
-  if (Array.isArray(result.raw)) {
-    const level = Math.round(((result.raw[0] ?? 0) / rawMax) * 255);
-    const g = Math.max(0, Math.min(255, level));
+  if (color.raw) {
+    const clamp = (c) => Math.max(0, Math.min(255, Math.round(c ?? 0)));
     return (
       "#" +
-      [g, g, g].map((c) => c.toString(16).padStart(2, "0")).join("")
+      [clamp(color.raw.r), clamp(color.raw.g), clamp(color.raw.b)]
+        .map((c) => c.toString(16).padStart(2, "0"))
+        .join("")
     );
   }
   return null;
@@ -119,19 +138,29 @@ function hsvToRgb({ h, s, v }) {
 // One timeline block -> one firmware command entry.
 // Block shape (internal, stored in appData and sent as-is per light):
 //   { label, color, from?, dir?, start, dur, trans }
-// `color` is the END point (firmware default); an explicit `from` start point
-// maps to `rawFrom` (from/to fade). `dir` 1 = reverse maps to the firmware
-// `direction` field (hue-rotation direction). `start` is UI-derived
-// (cumulative); on the wire only `ramp` and the hold matter.
+// `color` (end point) and `from` (start point) carry the picker's native
+// format: `{ hsv: {h, s, v, ct?} }` or `{ raw: {r, g, b, ww, cw} }`. The
+// firmware fades within one representation (`hsv.from` / `raw.from`); there is
+// no direct hsvct <-> raw conversion, so a from/to fade requires both points
+// in the same format. `dir` 1 = reverse maps to the firmware `d` field
+// (hue-rotation direction). `start` is UI-derived (cumulative); on the wire
+// only the ramp and the hold matter.
 export function blockToCommand(block) {
   const cmd = {
     cmd: "fade",
-    raw: hexToRaw(block.color),
-    ramp: Math.round((block.trans ?? 0) * 1000),
-    queue: "back",
+    t: Math.round((block.trans ?? 0) * 1000),
+    q: "back",
   };
-  if (block.from) cmd.rawFrom = hexToRaw(block.from);
-  if (block.dir === 1) cmd.direction = 1;
+  const color = block.color;
+  const from = block.from;
+  if (color?.hsv) {
+    cmd.hsv = { ...color.hsv };
+    if (from?.hsv) cmd.hsv.from = { ...from.hsv };
+  } else if (color?.raw) {
+    cmd.raw = { ...color.raw };
+    if (from?.raw) cmd.raw.from = { ...from.raw };
+  }
+  if (block.dir === 1) cmd.d = 1;
   if (block.label) cmd.name = block.label;
   return cmd;
 }
@@ -198,7 +227,8 @@ export function blockEnd(track, i, sceneEndSec) {
 }
 
 // Presets use the same internal format: a preset is a single-block "scene"
-// (one fade/solid command series), stored per light in appData.
+// (one fade/solid command series), stored per light in appData. `color` is a
+// picker-native color object (see blockToCommand).
 export function presetToCommands(preset, lightIndex) {
   const block = {
     label: preset.name,

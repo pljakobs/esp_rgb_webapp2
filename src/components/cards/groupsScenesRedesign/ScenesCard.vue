@@ -50,7 +50,7 @@
                   v-for="(t, i) in s.tracks"
                   :key="i"
                   class="preview-swatch"
-                  :style="{ background: t.blocks[0].color }"
+                  :style="{ background: colorToHex(t.blocks[0].color) }"
                 ></span>
               </div>
             </q-card-section>
@@ -80,6 +80,7 @@
 import { ref } from "vue";
 import SceneTimeline from "./SceneTimeline.vue";
 import { mockScenes, mockGroups } from "./mockData";
+import { colorToHex } from "./sceneCommands";
 
 export default {
   name: "ScenesCard",
@@ -89,7 +90,7 @@ export default {
     const scenes = mockScenes;
     const groupName = (id) =>
       mockGroups.find((g) => g.id === id)?.name ?? id;
-    return { openScene, scenes, groupName };
+    return { openScene, scenes, groupName, colorToHex };
   },
 };
 </script>
