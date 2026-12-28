@@ -1,8 +1,6 @@
 import { apiService } from "src/services/api.js";
 import { useControllersStore } from "src/stores/controllersStore.js";
 import { infoDataStore } from "src/stores/infoDataStore.js";
-import { compareFirmwareVersions } from "src/services/firmwareApi.js";
-import semver from "semver";
 
 /**
  * Convergence module (ADR 0001)
@@ -48,8 +46,23 @@ export const ITEM_STATUS = {
   DELETED: "deleted",
 };
 
-/** Firmware release that understands status tombstones. */
-export const STATUS_CAPABLE_FIRMWARE = "5.3";
+/**
+ * First firmware build that understands status tombstones, per release line.
+ *
+ * Firmware build numbers are per-line counters, so a single semver minimum
+ * cannot express this: the `status` flag was backported to the 5.0/5.1/5.2
+ * lines at different builds (5.0.0-1038, 5.1.0-52, 5.2.0-4). Release lines
+ * newer than the newest entry are assumed status-capable (the flag is now part
+ * of the core schema); older lines never carried it.
+ */
+export const STATUS_CAPABLE_BUILDS = {
+  "5.0": 1038,
+  "5.1": 52,
+  "5.2": 4,
+};
+
+/** `major * 100 + minor` of the newest line that needed an explicit threshold. */
+const STATUS_INTRODUCED_LINE = 502;
 
 /** True for tombstone statuses (`deleting`/`deleted`). */
 function isTombstoneStatus(status) {
@@ -57,24 +70,27 @@ function isTombstoneStatus(status) {
 }
 
 /**
- * True when the version string is parseable and at least `minimum`.
- * Unparseable versions count as not capable (conservative: legacy
- * best-effort deletes instead of tombstones).
+ * True when the firmware build understands status tombstones.
+ *
+ * Firmware reports versions as `V<major>.<minor>.<patch>-<build>-<branch>`.
+ * For the release lines that received the flag via backport (5.0/5.1/5.2) the
+ * build number must reach that line's threshold in STATUS_CAPABLE_BUILDS.
+ * Newer lines are assumed capable; older lines, versions without a build
+ * number, and unparseable versions are not (conservative: legacy best-effort
+ * deletes instead of tombstones).
  */
-export function supportsStatusTombstones(version, minimum = STATUS_CAPABLE_FIRMWARE) {
+export function supportsStatusTombstones(version) {
   if (!version || typeof version !== "string") return false;
   const clean = version.replace(/^[Vv]/, "");
-  const legacy = /^(\d+)\.(\d+)(?:\.(\d+))?-(\d+)(?:-.*)?$/.exec(clean);
-  const normalized = legacy
-    ? `${legacy[1]}.${legacy[2]}.${legacy[3] || 0}-${legacy[4]}`
-    : semver.valid(clean) || (semver.coerce(clean) ? semver.coerce(clean).version : null);
-  if (!normalized) return false;
-  // The minimum must be a full semver too, otherwise compareFirmwareVersions
-  // silently returns 0 for every version.
-  const normalizedMinimum =
-    semver.valid(minimum) || semver.coerce(minimum)?.version;
-  if (!normalizedMinimum) return false;
-  return compareFirmwareVersions(normalized, normalizedMinimum) >= 0;
+  const match = /^(\d+)\.(\d+)(?:\.(\d+))?(?:-(\d+))?(?:-.*)?$/.exec(clean);
+  if (!match) return false;
+  const [, major, minor, , build] = match;
+  const line = Number(major) * 100 + Number(minor);
+  if (line > STATUS_INTRODUCED_LINE) return true;
+  if (line < 500) return false;
+  const threshold = STATUS_CAPABLE_BUILDS[`${major}.${minor}`];
+  if (threshold === undefined || !build) return false;
+  return Number(build) >= threshold;
 }
 
 const LOCK_STALE_AFTER_MS = 6000;
@@ -155,7 +171,7 @@ async function detectTombstoneSupport(pushTargets, currentControllerId) {
       return {
         supported: false,
         reason: version
-          ? `${controller.hostname} reports firmware version ${version} (< ${STATUS_CAPABLE_FIRMWARE}); tombstone deletes disabled`
+          ? `${controller.hostname} reports firmware version ${version}, which does not support status tombstones; tombstone deletes disabled`
           : `${controller.hostname} does not report a firmware version; tombstone deletes disabled`,
       };
     }
@@ -479,6 +495,25 @@ export class Convergence {
   constructor() {
     this.isCurrentlySyncing = false;
     this.sleep = (ms) => sleep(ms);
+  }
+
+  /**
+   * Decide whether tombstone deletes may be used right now, without running a
+   * full sync. Probes every reachable controller's firmware version and returns
+   * the same shape as the sync-time detection: `{ supported: true }` or
+   * `{ supported: false, reason }`. Producers (deleteScene/deleteGroup) call
+   * this to choose between a tombstone delete and a legacy hard purge.
+   * @returns {Promise<{supported: boolean, reason?: string}>}
+   */
+  async areTombstonesSupported() {
+    const { pushTargets } = await this._fetchPushTargets();
+    if (pushTargets.length === 0) {
+      return {
+        supported: false,
+        reason: "no reachable controllers; tombstone deletes disabled",
+      };
+    }
+    return detectTombstoneSupport(pushTargets, getCurrentControllerId());
   }
 
   /**

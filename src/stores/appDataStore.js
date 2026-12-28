@@ -6,7 +6,7 @@ import {
   getModifyPost,
 } from "src/services/tools";
 import { apiService } from "src/services/api.js";
-import { convergence } from "src/services/convergence.js";
+import { convergence, ITEM_STATUS } from "src/services/convergence.js";
 
 export const useAppDataStore = defineStore("appData", {
   state: () => ({
@@ -141,6 +141,20 @@ export const useAppDataStore = defineStore("appData", {
         } else {
           // No local data yet, just use fetched data
           this.data = jsonData;
+        }
+
+        // Tombstones (`deleting`/`deleted`) are sync bookkeeping, never
+        // user-facing. Strip them from the rendered collections so a pending
+        // or completed deletion never shows up in the UI.
+        const isTombstone = (item) =>
+          item &&
+          (item.status === ITEM_STATUS.DELETING ||
+            item.status === ITEM_STATUS.DELETED);
+        if (Array.isArray(this.data.scenes)) {
+          this.data.scenes = this.data.scenes.filter((s) => !isTombstone(s));
+        }
+        if (Array.isArray(this.data.groups)) {
+          this.data.groups = this.data.groups.filter((g) => !isTombstone(g));
         }
 
         this.storeStatus = storeStatus.store.READY;
@@ -349,22 +363,50 @@ export const useAppDataStore = defineStore("appData", {
       }
     },
 
-    async deleteGroup(group, progressCallback) {
+    /**
+     * Shared delete path for scenes and groups.
+     *
+     * When every reachable controller runs status-capable firmware the item is
+     * marked with a `deleting` tombstone instead of being purged, so an offline
+     * controller cannot resurrect it on its next sync. On legacy firmware (or
+     * when support cannot be confirmed) this falls back to the best-effort hard
+     * purge. The tombstone is finalized (purged everywhere) by the next
+     * convergence sync once every reachable controller carries it.
+     *
+     * @param {"scenes"|"groups"} type - collection the item lives in
+     * @param {Object} item - the item to delete (must carry `id`)
+     * @param {Function} [progressCallback]
+     * @returns {Promise<boolean>}
+     */
+    async _deleteItem(type, item, progressCallback) {
       const controllers = useControllersStore();
-      const payload = { [`groups[id=${group.id}]`]: [] };
+      const targets = controllers.data.filter((c) => c.ip_address);
+      const label = type === "scenes" ? "scene" : "group";
+      const key = `${type}[id=${item.id}]`;
+
+      const { supported } = await convergence.areTombstonesSupported();
+      const payload = supported
+        ? {
+            [key]: {
+              ...item,
+              status: ITEM_STATUS.DELETING,
+              ts: Date.now(),
+            },
+          }
+        : { [key]: [] };
 
       try {
         console.log(
-          `🗑️ Deleting group '${group.name}' from ${controllers.data.length} controllers`,
+          `${supported ? "Marking" : "Deleting"} ${label} '${
+            item.name
+          }' on ${targets.length} controllers`,
         );
 
-        // Broadcast delete operation to all controllers
         const { successCount, failureCount } = await broadcastToControllers(
-          controllers.data.filter((c) => c.ip_address), // Skip controllers without IP
+          targets, // Skip controllers without IP
           async (controller) => {
             const controllerName =
               controller.hostname || controller.name || controller.ip_address;
-            console.log(`📡 Processing controller ${controllerName}`);
 
             const { error } = await apiService.updateDataOnController(
               controller.ip_address,
@@ -380,14 +422,14 @@ export const useAppDataStore = defineStore("appData", {
               const errorText = JSON.stringify(error);
               if (errorText.includes("BadSelector")) {
                 console.log(
-                  `⚠️ Group not found on ${controllerName}, already deleted`,
+                  `${label} not found on ${controllerName}, already deleted`,
                 );
               } else {
-                console.warn(`⚠️ Error from ${controllerName}: ${errorText}`);
+                console.warn(`Error from ${controllerName}: ${errorText}`);
               }
             } else {
               console.log(
-                `✅ Successfully deleted group from ${controllerName}`,
+                `Successfully ${supported ? "marked" : "deleted"} ${label} on ${controllerName}`,
               );
             }
           },
@@ -395,21 +437,24 @@ export const useAppDataStore = defineStore("appData", {
         );
 
         console.log(
-          `📊 Group delete completed: ${successCount} succeeded, ${failureCount} failed`,
+          `${label} delete completed: ${successCount} succeeded, ${failureCount} failed`,
         );
 
         // Update local store regardless of individual controller errors
-        this.data.groups = this.data.groups.filter((g) => g.id !== group.id);
-        console.log(`✅ Deleted local group: ${group.name}`);
-        console.log(`🎉 Group delete completed successfully`);
+        this.data[type] = this.data[type].filter((i) => i.id !== item.id);
+        console.log(`Deleted local ${label}: ${item.name}`);
         return true;
       } catch (error) {
-        console.error("❌ Critical error deleting group:", error);
+        console.error(`Critical error deleting ${label}:`, error);
         throw error;
       } finally {
         // Always refresh data regardless of success/failure
         this.fetchData();
       }
+    },
+
+    async deleteGroup(group, progressCallback) {
+      return this._deleteItem("groups", group, progressCallback);
     },
 
     /*************************************************************
@@ -570,65 +615,7 @@ export const useAppDataStore = defineStore("appData", {
     },
 
     async deleteScene(scene, progressCallback) {
-      const controllers = useControllersStore();
-      const payload = { [`scenes[id=${scene.id}]`]: [] };
-
-      try {
-        console.log(
-          `Deleting scene '${scene.name}' from ${controllers.data.length} controllers`,
-        );
-
-        // Broadcast delete operation to all controllers
-        const { successCount, failureCount } = await broadcastToControllers(
-          controllers.data.filter((c) => c.ip_address), // Skip controllers without IP
-          async (controller) => {
-            const controllerName =
-              controller.hostname || controller.name || controller.ip_address;
-
-            const { error } = await apiService.updateDataOnController(
-              controller.ip_address,
-              payload,
-              {
-                timeout: 8000,
-                atomic: true,
-                headers: { Accept: "application/json" },
-              },
-            );
-
-            if (error) {
-              const errorText = JSON.stringify(error);
-              if (errorText.includes("BadSelector")) {
-                console.log(
-                  `Scene not found on ${controllerName}, already deleted`,
-                );
-              } else {
-                console.warn(`Error from ${controllerName}: ${errorText}`);
-              }
-            } else {
-              console.log(
-                `✅ Successfully deleted scene from ${controllerName}`,
-              );
-            }
-          },
-          progressCallback,
-        );
-
-        console.log(
-          `Scene delete completed: ${successCount} succeeded, ${failureCount} failed`,
-        );
-
-        // Update local store
-        this.data.scenes = this.data.scenes.filter((s) => s.id !== scene.id);
-        console.log(`✅ Deleted local scene: ${scene.name}`);
-        console.log(`Scene delete completed successfully`);
-        return true;
-      } catch (error) {
-        console.error("❌ Critical error deleting scene:", error);
-        throw error;
-      } finally {
-        // Refresh data like other functions do
-        this.fetchData();
-      }
+      return this._deleteItem("scenes", scene, progressCallback);
     },
 
     /*************************************************************
