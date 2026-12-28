@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   Convergence,
   ITEM_STATUS,
-  STATUS_CAPABLE_FIRMWARE,
   compareArrays,
   reconcile,
   supportsStatusTombstones,
@@ -137,14 +136,29 @@ beforeEach(() => {
 
 describe("supportsStatusTombstones", () => {
   it.each([
+    // Per-line backport thresholds: the build must reach the line's minimum.
+    ["V5.0.0-1038-develop", true],
+    ["V5.0.0-1039-develop", true],
+    ["V5.0.0-1037-develop", false],
+    ["V5.1.0-52-develop", true],
+    ["V5.1.0-53-develop", true],
+    ["V5.1.0-51-develop", false],
+    ["V5.2.0-4-experimental", true],
+    ["V5.2.0-5-experimental", true],
+    ["V5.2.0-3-experimental", false],
+    // Release lines newer than the backported ones are assumed capable.
     ["5.3.0", true],
     ["5.3", true],
     ["V5.3.0", true],
     ["5.4.1", true],
     ["6.0.0", true],
+    ["V5.3.0-1-develop", true],
+    // Older lines never carried the status flag.
     ["5.2.9", false],
     ["5.2.0-3", false],
     ["4.9.0", false],
+    ["V4.9.0-100-develop", false],
+    // Unparseable / missing versions are conservative.
     ["nightly", false],
     ["", false],
     [null, false],
@@ -153,9 +167,7 @@ describe("supportsStatusTombstones", () => {
     expect(supportsStatusTombstones(version)).toBe(expected);
   });
 
-  it("treats unparseable versions as not capable even though compare returns 0", () => {
-    // compareFirmwareVersions returns 0 for unparseable input; the gate must
-    // not mistake that for "at least 5.3".
+  it("treats unparseable versions as not capable", () => {
     expect(supportsStatusTombstones("garbage")).toBe(false);
   });
 });
@@ -736,7 +748,7 @@ describe("firmware version source", () => {
   it("falls back to the legacy flat info shape", async () => {
     createFleet();
     apiService.getInfo.mockResolvedValue({
-      jsonData: { git_version: STATUS_CAPABLE_FIRMWARE },
+      jsonData: { git_version: "V5.0.0-1039-develop" },
     });
     expect(await service.syncAll()).toBe(true);
   });
