@@ -29,6 +29,7 @@ import ControllerConfigCard from "../ControllerConfigCard.vue";
 import VirtualLightEditor from "../VirtualLightEditor.vue";
 import ColorPickerCard from "../ColorPickerCard.vue";
 import ColorPickerDialog from "src/components/Dialogs/colorPickerDialog.vue";
+import PresetSection from "../colorPickerSections/PresetSection.vue";
 
 const global = {
   config: { globalProperties: { $t: (key) => key } },
@@ -44,7 +45,7 @@ const global = {
     QBtn: { template: "<button><slot /></button>" },
     QTabPanels: { template: "<div><slot /></div>" },
     QTabPanel: { template: "<div><slot /></div>" },
-    HsvSection: true, RawSection: true, LightPresetSection: true,
+    HsvSection: true, RawSection: true, LightPresetSection: true, PresetSection: true,
     QDialog: { template: "<div><slot /></div>", setup: () => ({ hide() {}, show() {} }) },
     QCard: { template: "<div><slot /></div>" },
     QToolbar: { template: "<div><slot /></div>" },
@@ -192,11 +193,56 @@ describe("Profile-specific color controls", () => {
     wrapper.vm.selectedLightId = "pink";
     await flushPromises();
     expect(wrapper.findComponent(HsvSection).exists()).toBe(true);
-    expect(wrapper.findComponent(RawSection).exists()).toBe(false);
     expect(wrapper.vm.dialogTitle).toBe("color.brightness");
+    // Single-channel lights drop the RAW tab from the carousel; the
+    // brightness-only HSV section emits an indexed raw value.
+    expect(wrapper.vm.visibleTabs.map((tab) => tab.name)).toEqual(["hsv", "presets"]);
+    expect(wrapper.vm.activeTab).toBe("raw");
     wrapper.vm.updateColorValue({ raw: [0] });
     wrapper.vm.onOkClick();
     expect(wrapper.emitted("ok")[0]).toEqual([{ raw: [0], light_id: "pink" }]);
+    wrapper.unmount();
+  });
+
+  it("offers HSV / RAW / Presets carousel tabs and emits the active tab's color", async () => {
+    const wrapper = mount(ColorPickerDialog, {
+      global,
+      props: {
+        type: "HSV", controller: { ip_address: "device" }, info: { rgbww: { preset_light_favorites: true } },
+        lights: [{ id: "rgb", index: 1, type: "RGB" }], initialLightId: "rgb",
+      },
+    });
+    await flushPromises();
+    // The carousel shows all three selectors, starting on the requested type.
+    expect(wrapper.vm.visibleTabs.map((tab) => tab.name)).toEqual(["hsv", "raw", "presets"]);
+    expect(wrapper.vm.activeTab).toBe("hsv");
+    expect(wrapper.findComponent(HsvSection).exists()).toBe(true);
+
+    // Switching to RAW and confirming emits the raw color (advanced mode
+    // keeps only the profile's channels).
+    wrapper.vm.activeTab = "raw";
+    wrapper.vm.updateColorValue({ raw: { r: 10, g: 20, b: 30, ww: 0, cw: 0 } });
+    wrapper.vm.onOkClick();
+    expect(wrapper.emitted("ok")[0]).toEqual([{ raw: { r: 10, g: 20, b: 30 }, light_id: "rgb" }]);
+
+    // Switching to Presets emits the selected preset id.
+    wrapper.vm.activeTab = "presets";
+    wrapper.vm.updateColorValue({ Preset: { id: "p1" } });
+    wrapper.vm.onOkClick();
+    expect(wrapper.emitted("ok")[1]).toEqual([{ Preset: { id: "p1" }, light_id: "rgb" }]);
+    wrapper.unmount();
+  });
+
+  it("opens a Preset-type dialog on the presets tab without a raw tab", async () => {
+    const wrapper = mount(ColorPickerDialog, {
+      global,
+      props: { type: "Preset", initialColor: { Preset: { id: "p9" } } },
+    });
+    await flushPromises();
+    expect(wrapper.vm.activeTab).toBe("presets");
+    // Legacy (non-advanced) mode has no profile, so the RAW tab stays visible.
+    expect(wrapper.vm.visibleTabs.map((tab) => tab.name)).toEqual(["hsv", "raw", "presets"]);
+    expect(wrapper.findComponent(PresetSection).exists()).toBe(true);
     wrapper.unmount();
   });
 

@@ -209,8 +209,8 @@ function normalizeSceneForSync(scene) {
     normalized.transition = normalizeTransitionForSync(normalized.transition);
   }
 
-  if (Array.isArray(normalized.settings)) {
-    normalized.settings = normalized.settings.map((setting) => {
+  if (Array.isArray(normalized.blocks)) {
+    normalized.blocks = normalized.blocks.map((setting) => {
       if (!setting || typeof setting !== "object") {
         return setting;
       }
@@ -252,7 +252,7 @@ function normalizeGroupForSync(group) {
 }
 
 function normalizeItemForSync(item) {
-  return Array.isArray(item.settings)
+  return Array.isArray(item.blocks)
     ? normalizeSceneForSync(item)
     : normalizeGroupForSync(item);
 }
@@ -935,7 +935,7 @@ export class Convergence {
     // controller that still carries the item.
     if (!tombstones) {
       for (const [id, tombstone] of consolidated.pendingDeletions) {
-        const type = tombstone.settings ? "scenes" : "groups";
+        const type = tombstone.blocks ? "scenes" : "groups";
         const stillThere = (known[type] || []).some(
           (item) => String(item.id) === id,
         );

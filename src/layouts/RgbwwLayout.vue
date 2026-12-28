@@ -437,12 +437,11 @@ export default defineComponent({
 
       const isSmallScreen = ref(window.innerWidth <= 1024);
 
-      const isSystemSettingsRoute = computed(
-        () => router.currentRoute.value.path === "/SystemSettings",
-      );
+      // Full-width pages: the timeline editor needs the whole page width
+      const fullWidthRoutes = ["/SystemSettings", "/GroupsScenesRedesign"];
 
       const routerViewColumnClass = computed(() => {
-        return isSystemSettingsRoute.value
+        return fullWidthRoutes.includes(router.currentRoute.value.path)
           ? "col-12 no-gutter"
           : "col-xs-12 col-sm-6 col-md-7 col-lg-5 no-gutter card-column-gutter";
       });

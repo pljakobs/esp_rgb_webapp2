@@ -363,8 +363,9 @@ describe("schemaValidator", () => {
         ts: 1234567890,
         icon: "scene",
         transition: { cmd: "fade", d: 1000, t: 500, s: 250, q: "0", r: false },
-        settings: [
+        blocks: [
           {
+            id: "block-1",
             controller_id: "ctrl-1",
             pos: 0,
             color: { hsv: { h: 180, s: 50, v: 75, ct: 5000 } },
@@ -377,8 +378,8 @@ describe("schemaValidator", () => {
       expect(result.group_id).toBe("group-1");
       expect(result.ts).toBe(1234567890);
       expect(result.transition.d).toBe(1000);
-      expect(result.settings[0].pos).toBe(0);
-      expect(result.settings[0].color.hsv).toEqual({
+      expect(result.blocks[0].pos).toBe(0);
+      expect(result.blocks[0].color.hsv).toEqual({
         h: 180,
         s: 50,
         v: 75,
@@ -392,7 +393,7 @@ describe("schemaValidator", () => {
         name: "Float TS",
         group_id: "group-1",
         ts: 1234567890.567,
-        settings: [],
+        blocks: [],
       };
       const result = validateScene(scene);
       expect(result.ts).toBe(1234567890);
@@ -403,7 +404,7 @@ describe("schemaValidator", () => {
         id: "scene-3",
         name: "No TS",
         group_id: "group-1",
-        settings: [],
+        blocks: [],
       };
       const result = validateScene(scene);
       expect(result.ts).toBeGreaterThan(0);
@@ -415,7 +416,7 @@ describe("schemaValidator", () => {
         id: "scene-4",
         name: "No Icon",
         group_id: "group-1",
-        settings: [],
+        blocks: [],
       };
       const result = validateScene(scene);
       expect(result.icon).toBe("scene");
@@ -427,7 +428,7 @@ describe("schemaValidator", () => {
         name: "Float Transition",
         group_id: "group-1",
         transition: { cmd: "fade", d: 1000.7, t: 500.3, s: 250.9 },
-        settings: [],
+        blocks: [],
       };
       const result = validateScene(scene);
       expect(result.transition).toMatchObject({ d: 1000, t: 500, s: 250 });
@@ -438,8 +439,9 @@ describe("schemaValidator", () => {
         id: "scene-6",
         name: "Float Pos",
         group_id: "group-1",
-        settings: [
+        blocks: [
           {
+            id: "block-1",
             controller_id: "ctrl-1",
             pos: 0.7,
             color: { hsv: { h: 180, s: 50, v: 75 } },
@@ -447,7 +449,7 @@ describe("schemaValidator", () => {
         ],
       };
       const result = validateScene(scene);
-      expect(result.settings[0].pos).toBe(0);
+      expect(result.blocks[0].pos).toBe(0);
     });
 
     it("should validate setting color HSV integers", () => {
@@ -455,8 +457,9 @@ describe("schemaValidator", () => {
         id: "scene-7",
         name: "Float Color",
         group_id: "group-1",
-        settings: [
+        blocks: [
           {
+            id: "block-1",
             controller_id: "ctrl-1",
             pos: 0,
             color: { hsv: { h: 180.7, s: 50.3, v: 75.9, ct: 5000.2 } },
@@ -464,7 +467,7 @@ describe("schemaValidator", () => {
         ],
       };
       const result = validateScene(scene);
-      expect(result.settings[0].color.hsv).toEqual({
+      expect(result.blocks[0].color.hsv).toEqual({
         h: 180,
         s: 50,
         v: 75,
@@ -477,8 +480,9 @@ describe("schemaValidator", () => {
         id: "scene-8",
         name: "Float Setting Transition",
         group_id: "group-1",
-        settings: [
+        blocks: [
           {
+            id: "block-1",
             controller_id: "ctrl-1",
             pos: 0,
             transition: { cmd: "fade", d: 1000.7, t: 500.3, s: 250.9 },
@@ -486,7 +490,7 @@ describe("schemaValidator", () => {
         ],
       };
       const result = validateScene(scene);
-      expect(result.settings[0].transition).toMatchObject({
+      expect(result.blocks[0].transition).toMatchObject({
         d: 1000,
         t: 500,
         s: 250,
@@ -500,12 +504,19 @@ describe("schemaValidator", () => {
           id: "scene-light",
           name: "Light Target",
           group_id: "group-1",
-          settings: [
-            { controller_id: "ctrl-1", pos: 0, light, light_id: "light-uuid" },
+          blocks: [
+            {
+              id: "block-1",
+              controller_id: "ctrl-1",
+              pos: 0,
+              light,
+              light_id: "light-uuid",
+            },
           ],
         };
         const result = validateScene(scene);
-        expect(result.settings[0]).toEqual({
+        expect(result.blocks[0]).toEqual({
+          id: "block-1",
           controller_id: "ctrl-1",
           pos: 0,
           light,
@@ -522,7 +533,9 @@ describe("schemaValidator", () => {
             id: "scene-light",
             name: "Light Target",
             group_id: "group-1",
-            settings: [{ controller_id: "ctrl-1", pos: 0, light }],
+            blocks: [
+              { id: "block-1", controller_id: "ctrl-1", pos: 0, light },
+            ],
           }),
         ).toThrow("light must be an integer");
       },
@@ -535,9 +548,11 @@ describe("schemaValidator", () => {
           id: "scene-light",
           name: "Light Target",
           group_id: "group-1",
-          settings: [{ controller_id: "ctrl-1", pos: 0, light_id: lightId }],
+          blocks: [
+            { id: "block-1", controller_id: "ctrl-1", pos: 0, light_id: lightId },
+          ],
         });
-        expect(result.settings[0].light_id).toBe(lightId);
+        expect(result.blocks[0].light_id).toBe(lightId);
       },
     );
 
@@ -549,7 +564,9 @@ describe("schemaValidator", () => {
             id: "scene-light",
             name: "Light Target",
             group_id: "group-1",
-            settings: [{ controller_id: "ctrl-1", pos: 0, light_id: lightId }],
+            blocks: [
+              { id: "block-1", controller_id: "ctrl-1", pos: 0, light_id: lightId },
+            ],
           }),
         ).toThrow("light_id must be a string or null");
       },
@@ -560,13 +577,15 @@ describe("schemaValidator", () => {
         id: "scene-legacy",
         name: "Legacy Step",
         group_id: "group-1",
-        settings: [
+        blocks: [
           {
+            id: "block-1",
             controller_id: "ctrl-1",
             pos: 0,
             color: { hsv: { h: 1.5, s: 50, v: 10, ct: 2700 } },
           },
           {
+            id: "block-2",
             controller_id: "ctrl-1",
             pos: 1,
             color: { Preset: { id: "removed-step" } },
@@ -576,10 +595,10 @@ describe("schemaValidator", () => {
       const original = JSON.parse(JSON.stringify(scene));
       const validated = validateScene(scene);
       expect(scene).toEqual(original);
-      expect(validated.settings[0]).not.toHaveProperty("light");
-      expect(validated.settings[0]).not.toHaveProperty("light_id");
-      expect(validated.settings[0].color.hsv.h).toBe(1);
-      expect(validated.settings[1].color).toEqual({
+      expect(validated.blocks[0]).not.toHaveProperty("light");
+      expect(validated.blocks[0]).not.toHaveProperty("light_id");
+      expect(validated.blocks[0].color.hsv.h).toBe(1);
+      expect(validated.blocks[1].color).toEqual({
         Preset: { id: "removed-step" },
       });
     });
@@ -589,15 +608,16 @@ describe("schemaValidator", () => {
         id: "scene-flat",
         name: "Flat Reference",
         group_id: "group-1",
-        settings: [
+        blocks: [
           {
+            id: "block-1",
             controller_id: "ctrl-1",
             pos: 0,
             color: { id: "preset", extension: true },
           },
         ],
       });
-      expect(result.settings[0].color).toEqual({
+      expect(result.blocks[0].color).toEqual({
         Preset: { id: "preset" },
         extension: true,
       });
@@ -605,42 +625,53 @@ describe("schemaValidator", () => {
 
     it("should throw error if id is missing", () => {
       expect(() =>
-        validateScene({ name: "No ID", group_id: "group-1", settings: [] }),
+        validateScene({ name: "No ID", group_id: "group-1", blocks: [] }),
       ).toThrow("Scene must have a string id");
     });
 
     it("should throw error if name is missing", () => {
       expect(() =>
-        validateScene({ id: "no-name", group_id: "group-1", settings: [] }),
+        validateScene({ id: "no-name", group_id: "group-1", blocks: [] }),
       ).toThrow("Scene must have a string name");
     });
 
     it("should throw error if group_id is missing", () => {
       expect(() =>
-        validateScene({ id: "no-group", name: "No Group", settings: [] }),
+        validateScene({ id: "no-group", name: "No Group", blocks: [] }),
       ).toThrow("Scene must have a string group_id");
     });
 
-    it("should throw error if settings is not an array", () => {
+    it("should throw error if blocks is not an array", () => {
       expect(() =>
         validateScene({
-          id: "bad-settings",
+          id: "bad-blocks",
           name: "Bad Settings",
           group_id: "group-1",
-          settings: "not-array",
+          blocks: "not-array",
         }),
-      ).toThrow("Scene must have a settings array");
+      ).toThrow("Scene must have a blocks array");
     });
 
-    it("should throw error if setting has no controller_id", () => {
+    it("should throw error if block has no controller_id", () => {
       expect(() =>
         validateScene({
           id: "no-ctrl",
           name: "No Controller",
           group_id: "group-1",
-          settings: [{ pos: 0, color: { hsv: { h: 180, s: 50, v: 75 } } }],
+          blocks: [{ id: "block-1", pos: 0, color: { hsv: { h: 180, s: 50, v: 75 } } }],
         }),
-      ).toThrow("Scene setting must have a string controller_id");
+      ).toThrow("Scene block must have a string controller_id");
+    });
+
+    it("should throw error if block has no id", () => {
+      expect(() =>
+        validateScene({
+          id: "no-block-id",
+          name: "No Block ID",
+          group_id: "group-1",
+          blocks: [{ controller_id: "ctrl-1", pos: 0 }],
+        }),
+      ).toThrow("Scene block must have a string id");
     });
   });
 

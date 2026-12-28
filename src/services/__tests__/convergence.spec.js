@@ -39,7 +39,7 @@ const scene = (id, ts, extra = {}) => ({
   name: `Scene ${id}`,
   group_id: "group",
   ts,
-  settings: [],
+  blocks: [],
   ...extra,
 });
 
@@ -263,9 +263,9 @@ describe("compareArrays", () => {
 
   it("compares nested content without depending on property order", () => {
     const actual = clone(base);
-    actual.settings = [{ color: { raw: { cw: 5, ww: 4, r: 1 } } }];
+    actual.blocks = [{ color: { raw: { cw: 5, ww: 4, r: 1 } } }];
     const expected = clone(base);
-    expected.settings = [{ color: { raw: { r: 1, ww: 4, cw: 5 } } }];
+    expected.blocks = [{ color: { raw: { r: 1, ww: 4, cw: 5 } } }];
     expect(compareArrays([expected], [actual], "id")).toBeNull();
   });
 
@@ -280,18 +280,18 @@ describe("compareArrays", () => {
 
   it("canonicalizes legacy default targets but keeps explicit light 0", () => {
     const legacy = clone(base);
-    legacy.settings = [{ light: -1, light_id: null }];
+    legacy.blocks = [{ light: -1, light_id: null }];
     const explicit = clone(base);
-    explicit.settings = [{ light: 0, light_id: "uuid" }];
+    explicit.blocks = [{ light: 0, light_id: "uuid" }];
     expect(compareArrays([legacy], [explicit], "id")).not.toBeNull();
 
     const legacyActual = clone(base);
-    legacyActual.settings = [{ light: -1, light_id: null }];
+    legacyActual.blocks = [{ light: -1, light_id: null }];
     const legacyExpected = clone(base);
-    legacyExpected.settings = [{ light: -1, light_id: null }];
+    legacyExpected.blocks = [{ light: -1, light_id: null }];
     expect(compareArrays([legacyExpected], [legacyActual], "id")).toBeNull();
 
-    legacyActual.settings[0].light = 0;
+    legacyActual.blocks[0].light = 0;
     expect(compareArrays([legacyExpected], [legacyActual], "id")).not.toBeNull();
   });
 });
@@ -432,7 +432,7 @@ describe("syncAll", () => {
       // trusts the post-push snapshot (ADR 0001), so it must not re-fetch and
       // must not observe the corruption.
       const result = await update(ip, payload);
-      fleet["192.0.2.1"].scenes[0].settings = [
+      fleet["192.0.2.1"].scenes[0].blocks = [
         { controller_id: "one", pos: 0, color: { raw: { ww: 99 } } },
       ];
       return result;

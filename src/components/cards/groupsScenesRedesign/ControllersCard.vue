@@ -16,8 +16,8 @@
           </q-item-label>
         </q-item-section>
         <q-item-section side>
-          <q-badge :color="statusColor(c.syncStatus)">
-            {{ c.syncStatus }}
+          <q-badge :color="c.online ? 'positive' : 'grey'">
+            {{ c.online ? "online" : "offline" }}
           </q-badge>
         </q-item-section>
       </q-item>
@@ -35,15 +35,14 @@
 </template>
 
 <script>
-import { mockControllers } from "./mockData";
+import { useGroupsScenesData } from "./useGroupsScenesData";
 
 export default {
   name: "ControllersCard",
   setup() {
-    const statusColor = (s) =>
-      ({ synchronized: "positive", stale: "warning", offline: "grey" }[s] ??
-        "grey");
-    return { controllers: mockControllers, statusColor };
+    const { controllers, load } = useGroupsScenesData();
+    load();
+    return { controllers };
   },
 };
 </script>

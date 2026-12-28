@@ -121,20 +121,25 @@ export function validateScene(scene) {
     validated.transition = validateTransition(validated.transition);
   }
 
-  // Validate settings array
-  if (!Array.isArray(validated.settings)) {
-    throw new Error("Scene must have a settings array");
+  // Validate blocks array
+  if (!Array.isArray(validated.blocks)) {
+    throw new Error("Scene must have a blocks array");
   }
 
-  validated.settings = validated.settings.map((setting) => {
-    const validatedSetting = { ...setting };
+  validated.blocks = validated.blocks.map((block) => {
+    const validatedSetting = { ...block };
+
+    // Each block must have a string id
+    if (!validatedSetting.id || typeof validatedSetting.id !== "string") {
+      throw new Error("Scene block must have a string id");
+    }
 
     // Controller ID must be string
     if (
       !validatedSetting.controller_id ||
       typeof validatedSetting.controller_id !== "string"
     ) {
-      throw new Error("Scene setting must have a string controller_id");
+      throw new Error("Scene block must have a string controller_id");
     }
 
     // Coerce pos to integer
@@ -146,14 +151,14 @@ export function validateScene(scene) {
         validatedSetting.light < -1 ||
         validatedSetting.light > 65535)
     ) {
-      throw new Error("Scene setting light must be an integer from -1 to 65535");
+      throw new Error("Scene block light must be an integer from -1 to 65535");
     }
     if (
       validatedSetting.light_id !== undefined &&
       validatedSetting.light_id !== null &&
       typeof validatedSetting.light_id !== "string"
     ) {
-      throw new Error("Scene setting light_id must be a string or null");
+      throw new Error("Scene block light_id must be a string or null");
     }
 
     // Validate transition if present

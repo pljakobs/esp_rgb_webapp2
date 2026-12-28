@@ -97,7 +97,7 @@ const scene = (id, ts, extra = {}) => ({
   name: `Scene ${id}`,
   group_id: "group",
   ts,
-  settings: [],
+  blocks: [],
   ...extra,
 });
 
