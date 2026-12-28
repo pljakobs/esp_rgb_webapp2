@@ -166,12 +166,22 @@ controller-local.
 Synchronization selects the newest complete scene revision (including its
 settings, transitions, and optional step-level `light` / `light_id` targets).
 It skips unchanged objects, refuses blind inserts when a controller could not
-be read, and verifies content rather than timestamps alone. A failed or partial
-sync can be retried manually.
+be read, and verifies content rather than timestamps alone. Verification trusts
+the payload it just applied (a post-push snapshot) instead of re-fetching,
+because controllers may not serve freshly written data immediately. A failed or
+partial sync can be retried manually.
 
-Deletion tombstones are not implemented yet: an offline controller retaining a
-deleted object can still reintroduce it during manual synchronization. Avoid
-reconciling stale replicas until they have also had the object removed.
+Deletions are tombstones, not hard purges. When every reachable controller runs
+firmware that supports status tombstones, deleting a scene or group writes a
+`deleting` marker into the sync payload instead of removing the object outright.
+The next synchronization lets that tombstone win over any stale live copy, so a
+controller that was offline during the delete can never reintroduce the object
+when it rejoins — deleted items stay deleted across offline controllers. The
+tombstone is then completed to a purge everywhere on a following sync. On
+controllers with legacy firmware (or when support cannot be confirmed) the
+frontend falls back to the previous best-effort hard purge. Tombstones are sync
+bookkeeping only and are never shown in the UI.
+
 Target persistence does not yet add multi-light scene playback, a new editor,
 or queue-depth-aware animation feeding.
 

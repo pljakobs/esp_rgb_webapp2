@@ -75,7 +75,7 @@ vi.mock("../../services/tools.js", () => ({
 
 const { useControllersStore } = await import("../controllersStore.js");
 const { apiService } = await import("../../services/api.js");
-const { syncService } = await import("../../services/syncService.js");
+const { convergence } = await import("../../services/convergence.js");
 const { storeStatus } = await import("../storeConstants.js");
 const { useAppDataStore } = await import("../appDataStore.js");
 
@@ -157,7 +157,7 @@ describe("AppDataStore", () => {
       it("allows another sync after a completed one and refreshes local data", async () => {
         store.syncStatus = storeStatus.sync.COMPLETED;
         store.storeStatus = storeStatus.store.READY;
-        const synchronize = vi.spyOn(syncService, "synchronizeData").mockResolvedValue(true);
+        const synchronize = vi.spyOn(convergence, "syncAll").mockResolvedValue(true);
         const refresh = vi.spyOn(store, "fetchData").mockResolvedValue();
         try {
           expect(await store.synchronizeAllData()).toBe(true);
@@ -171,7 +171,7 @@ describe("AppDataStore", () => {
       });
 
       it("reports failure when the current controller cannot be refreshed after sync", async () => {
-        const synchronize = vi.spyOn(syncService, "synchronizeData").mockResolvedValue(true);
+        const synchronize = vi.spyOn(convergence, "syncAll").mockResolvedValue(true);
         apiService.getData.mockResolvedValue({ jsonData: null });
         try {
           expect(await store.synchronizeAllData()).toBe(false);
@@ -274,6 +274,33 @@ describe("AppDataStore", () => {
       });
 
       await store.fetchData();
+    });
+
+    it("strips deleting/deleted tombstones from scenes and groups", async () => {
+      const mockData = {
+        presets: [],
+        scenes: [
+          { id: "scene-live", name: "Live" },
+          { id: "scene-deleting", name: "Deleting", status: "deleting" },
+          { id: "scene-deleted", name: "Deleted", status: "deleted" },
+        ],
+        groups: [
+          { id: "group-live", name: "Live" },
+          { id: "group-deleting", name: "Deleting", status: "deleting" },
+        ],
+        controllers: [],
+        "last-color": {},
+        "sync-lock": null,
+      };
+      apiService.getData.mockResolvedValueOnce({
+        jsonData: mockData,
+        error: null,
+      });
+
+      await store.fetchData();
+
+      expect(store.data.scenes.map((s) => s.id)).toEqual(["scene-live"]);
+      expect(store.data.groups.map((g) => g.id)).toEqual(["group-live"]);
     });
   });
 
@@ -396,6 +423,8 @@ describe("AppDataStore", () => {
   });
 
   describe("deleteScene", () => {
+    let tombstonesSpy;
+
     beforeEach(() => {
       store.data.scenes = [
         { id: "scene1", name: "Scene 1", items: [] },
@@ -406,6 +435,15 @@ describe("AppDataStore", () => {
         ok: true,
         json: async () => ({ status: "ok" }),
       });
+
+      // Default to legacy firmware so the existing purge assertions hold.
+      tombstonesSpy = vi
+        .spyOn(convergence, "areTombstonesSupported")
+        .mockResolvedValue({ supported: false });
+    });
+
+    afterEach(() => {
+      tombstonesSpy.mockRestore();
     });
 
     it("should delete scene from all controllers", async () => {
@@ -435,6 +473,113 @@ describe("AppDataStore", () => {
 
       expect(store.data.scenes).toHaveLength(1);
       expect(store.data.scenes.find((s) => s.id === "scene1")).toBeUndefined();
+    });
+
+    it("should write a deleting tombstone when tombstones are supported", async () => {
+      tombstonesSpy.mockResolvedValue({ supported: true });
+      const scene = { id: "scene1", name: "Scene 1", items: [] };
+
+      await store.deleteScene(scene);
+
+      expect(apiService.updateDataOnController).toHaveBeenCalledWith(
+        "192.168.1.100",
+        {
+          "scenes[id=scene1]": expect.objectContaining({
+            id: "scene1",
+            status: "deleting",
+          }),
+        },
+        expect.objectContaining({ timeout: 8000, atomic: true }),
+      );
+      expect(apiService.updateDataOnController).toHaveBeenCalledWith(
+        "192.168.1.101",
+        {
+          "scenes[id=scene1]": expect.objectContaining({
+            id: "scene1",
+            status: "deleting",
+          }),
+        },
+        expect.objectContaining({ timeout: 8000, atomic: true }),
+      );
+    });
+
+    it("should still remove the scene locally when tombstoning", async () => {
+      tombstonesSpy.mockResolvedValue({ supported: true });
+      const scene = { id: "scene1", name: "Scene 1" };
+
+      await store.deleteScene(scene);
+
+      expect(store.data.scenes.find((s) => s.id === "scene1")).toBeUndefined();
+    });
+  });
+
+  describe("deleteGroup", () => {
+    let tombstonesSpy;
+
+    beforeEach(() => {
+      store.data.groups = [
+        { id: "group1", name: "Group 1" },
+        { id: "group2", name: "Group 2" },
+      ];
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ status: "ok" }),
+      });
+
+      tombstonesSpy = vi
+        .spyOn(convergence, "areTombstonesSupported")
+        .mockResolvedValue({ supported: false });
+    });
+
+    afterEach(() => {
+      tombstonesSpy.mockRestore();
+    });
+
+    it("should purge the group from all controllers on legacy firmware", async () => {
+      const group = { id: "group1", name: "Group 1" };
+
+      await store.deleteGroup(group);
+
+      expect(apiService.updateDataOnController).toHaveBeenCalledWith(
+        "192.168.1.100",
+        { "groups[id=group1]": [] },
+        expect.objectContaining({ timeout: 8000, atomic: true }),
+      );
+      expect(apiService.updateDataOnController).toHaveBeenCalledWith(
+        "192.168.1.101",
+        { "groups[id=group1]": [] },
+        expect.objectContaining({ timeout: 8000, atomic: true }),
+      );
+    });
+
+    it("should remove group from local store", async () => {
+      const group = { id: "group1", name: "Group 1" };
+
+      expect(store.data.groups).toHaveLength(2);
+
+      await store.deleteGroup(group);
+
+      expect(store.data.groups).toHaveLength(1);
+      expect(store.data.groups.find((g) => g.id === "group1")).toBeUndefined();
+    });
+
+    it("should write a deleting tombstone when tombstones are supported", async () => {
+      tombstonesSpy.mockResolvedValue({ supported: true });
+      const group = { id: "group1", name: "Group 1" };
+
+      await store.deleteGroup(group);
+
+      expect(apiService.updateDataOnController).toHaveBeenCalledWith(
+        "192.168.1.100",
+        {
+          "groups[id=group1]": expect.objectContaining({
+            id: "group1",
+            status: "deleting",
+          }),
+        },
+        expect.objectContaining({ timeout: 8000, atomic: true }),
+      );
     });
   });
 
