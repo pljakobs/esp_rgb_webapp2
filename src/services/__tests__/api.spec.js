@@ -623,6 +623,87 @@ describe("ApiService", () => {
     });
   });
 
+  describe("getInfo/getConfig - probe options and fast-fail", () => {
+    it("should forward timeoutMs and options from getInfo to fetchApi", async () => {
+      const spy = vi
+        .spyOn(apiService, "fetchApi")
+        .mockResolvedValue({ jsonData: { version: 2 } });
+
+      await apiService.getInfo(null, { timeoutMs: 2500, maxRetries: 0 });
+
+      expect(spy).toHaveBeenCalledWith(
+        "info?v=2",
+        null,
+        { maxRetries: 0 },
+        0,
+        2500,
+      );
+    });
+
+    it("should forward timeoutMs and options from getConfig to fetchApi", async () => {
+      const spy = vi
+        .spyOn(apiService, "fetchApi")
+        .mockResolvedValue({ jsonData: { hardware: {} } });
+
+      await apiService.getConfig(null, { timeoutMs: 2500, maxRetries: 0 });
+
+      expect(spy).toHaveBeenCalledWith(
+        "config",
+        null,
+        { maxRetries: 0 },
+        0,
+        2500,
+      );
+    });
+
+    it("should not retry when maxRetries is 0", async () => {
+      mockFetch.mockRejectedValue(new Error("Network error"));
+
+      const resultPromise = apiService.getInfo(null, { maxRetries: 0 });
+
+      // Give any (incorrect) retry ladder time to run
+      for (let i = 0; i < 3; i++) {
+        await vi.advanceTimersByTimeAsync(retryDelay * 2 ** i);
+      }
+
+      const result = await resultPromise;
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(result.error).toEqual(new Error("Network error"));
+    });
+
+    it("should not fall back to legacy /info on network errors", async () => {
+      mockFetch.mockRejectedValue(new Error("Network error"));
+
+      const resultPromise = apiService.getInfo(null, { maxRetries: 0 });
+      await vi.advanceTimersByTimeAsync(retryDelay);
+      const result = await resultPromise;
+
+      expect(result.error).toEqual(new Error("Network error"));
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(mockFetch.mock.calls[0][0]).toBe("http://192.168.1.100/info?v=2");
+    });
+
+    it("should still fall back to legacy /info when the server answers 404", async () => {
+      mockFetch
+        .mockResolvedValueOnce({
+          status: 404,
+          statusText: "Not Found",
+          json: async () => ({}),
+        })
+        .mockResolvedValueOnce({
+          status: 200,
+          json: async () => ({ deviceid: 1 }),
+        });
+
+      const result = await apiService.getInfo(null, { maxRetries: 0 });
+
+      expect(result.jsonData).toEqual({ deviceid: 1 });
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(mockFetch.mock.calls[1][0]).toBe("http://192.168.1.100/info");
+    });
+  });
+
   describe("Type Safety - HSV Float vs Integer", () => {
     it("should accept float HSV values for /color endpoint", async () => {
       const colorData = {
