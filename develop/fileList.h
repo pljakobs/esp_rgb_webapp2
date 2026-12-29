@@ -1,6 +1,6 @@
 #define FILE_LIST(XX) \
 	XX(VERSION, "VERSION") \
-	XX(index_D9E2rwvl_js_gz, "assets/index-D9E2rwvl.js.gz") \
+	XX(index_B4XkYFOB_js_gz, "assets/index-B4XkYFOB.js.gz") \
 	XX(style_C1vOoPHr_css_gz, "assets/style-C1vOoPHr.css.gz") \
 	XX(pinconfig_json, "config/pinconfig.json") \
 	XX(favicon_ico, "icons/favicon.ico") \
