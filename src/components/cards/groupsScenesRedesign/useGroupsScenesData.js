@@ -33,11 +33,12 @@ const unwrap = ({ jsonData, error }) => {
 
 // Load one controller's lights. 5.1+ virtual lights come from the hardware
 // configuration; older firmware gets a single implicit default light.
-// `timeoutMs` keeps unreachable controllers from burning the full retry
-// ladder (4 attempts x 6s default) during the initial load.
+// `timeoutMs` + `maxRetries: 0` keep unreachable controllers from burning
+// the full retry ladder (4 attempts x 6s default) during the initial load;
+// the background refresh re-probes them later.
 export async function loadControllerLights(controller, timeoutMs = 2500) {
   const info = unwrap(
-    await apiService.getInfo(controller, {}, {}, 0, timeoutMs),
+    await apiService.getInfo(controller, { timeoutMs, maxRetries: 0 }),
   );
   const version = info?.app?.git_version ?? info?.git_version;
   const soc = info?.device?.soc ?? info?.soc ?? null;
@@ -45,7 +46,7 @@ export async function loadControllerLights(controller, timeoutMs = 2500) {
     return { info, version, soc, lights: [] };
   }
   const config = unwrap(
-    await apiService.getConfig(controller, {}, {}, 0, timeoutMs),
+    await apiService.getConfig(controller, { timeoutMs, maxRetries: 0 }),
   );
   const lights = config?.hardware?.configuration?.lights;
   if (!Array.isArray(lights))

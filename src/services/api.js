@@ -473,6 +473,13 @@ export class ApiService {
 
     const { method = "GET", body = null, headers = {} } = options;
 
+    // Per-request retry-ladder cap. Reachability probes pass `maxRetries: 0`
+    // so an unreachable controller fails fast instead of burning the full
+    // ladder (4 attempts x timeout + backoff). The 401 credential-retry path
+    // below intentionally keeps using the global maxRetries so the login
+    // prompt flow keeps working for secured controllers.
+    const maxRetriesForRequest = options?.maxRetries ?? maxRetries;
+
     const abortController = new AbortController();
     const timeoutId = setTimeout(() => abortController.abort(), timeoutMs);
 
@@ -515,7 +522,7 @@ export class ApiService {
       clearTimeout(timeoutId); // Clear timeout on successful response
       status = response.status;
 
-      if (response.status === 429 && retryCount < maxRetries) {
+      if (response.status === 429 && retryCount < maxRetriesForRequest) {
         // Too many requests, retry after a delay
         console.log("429 error", response.status, response.statusText);
         console.log(
@@ -634,7 +641,7 @@ export class ApiService {
         error = err;
       }
 
-      if (retryCount < maxRetries) {
+      if (retryCount < maxRetriesForRequest) {
         return new Promise((resolve) =>
           setTimeout(
             () =>
@@ -656,9 +663,13 @@ export class ApiService {
     return { jsonData, error, status };
   }
 
-  // Convenience methods for common API endpoints
-  async getConfig(controller = null) {
-    return this.fetchApi("config", controller);
+  // Convenience methods for common API endpoints.
+  //
+  // `options` may carry `timeoutMs` (per-request fetch timeout) and
+  // `maxRetries` (retry-ladder cap); both are forwarded to fetchApi.
+  async getConfig(controller = null, options = {}) {
+    const { timeoutMs = requestTimeout, ...rest } = options;
+    return this.fetchApi("config", controller, rest, 0, timeoutMs);
   }
 
   async systemCommand(data, controller = null) {
@@ -683,14 +694,15 @@ export class ApiService {
     return this.fetchApi("off", controller, { method: "POST", body: data });
   }
 
-  async getInfo(controller = null) {
+  async getInfo(controller = null, options = {}) {
+    const { timeoutMs = requestTimeout, ...rest } = options;
     const preference = this._getInfoEndpointPreference(controller);
 
     if (preference === "legacy") {
-      return this.fetchApi("info", controller);
+      return this.fetchApi("info", controller, rest, 0, timeoutMs);
     }
 
-    const v2Response = await this.fetchApi("info?v=2", controller);
+    const v2Response = await this.fetchApi("info?v=2", controller, rest, 0, timeoutMs);
 
     if (v2Response?.jsonData && !v2Response?.error) {
       this._setInfoEndpointPreference(controller, "v2");
@@ -698,12 +710,16 @@ export class ApiService {
     }
 
     // Transitional compatibility: prefer /info?v=2 but fall back to /info when
-    // older firmware does not support the versioned endpoint.
+    // older firmware does not support the versioned endpoint. Only fall back
+    // when the server actually answered (404 or another HTTP error without a
+    // body): a network failure or timeout says nothing about the legacy
+    // endpoint, and retrying it would double the wait for unreachable
+    // controllers.
     if (
       v2Response?.error?.status === 404 ||
-      (!v2Response?.jsonData && v2Response?.error)
+      (v2Response?.error?.status && !v2Response?.jsonData)
     ) {
-      const legacyResponse = await this.fetchApi("info", controller);
+      const legacyResponse = await this.fetchApi("info", controller, rest, 0, timeoutMs);
       if (legacyResponse?.jsonData && !legacyResponse?.error) {
         this._setInfoEndpointPreference(controller, "legacy");
       }
