@@ -151,6 +151,44 @@ Every shared item carries an `id` (stable across controllers) and a `ts`
 resolution key; firmware clocks are unreliable (time-since-boot until NTP),
 which is why deletes cannot rely on clock comparison alone (see ADR 0001).
 
+### Firmware schema (`app-data.cfgdb`)
+
+The `/data` endpoint is backed by the ConfigDB schema
+`esp_rgbww_firmware/app-data.cfgdb` (JSON Schema draft-07, `"store": true`).
+Every write is validated against it server-side — payloads with unknown keys
+or invalid values are rejected (`400 NotInSchema`), so the webapp and the
+firmware schema must stay in lockstep. Top-level keys relevant to sync:
+
+| Key | Shape | Notes |
+| --- | ----- | ----- |
+| `sync-lock` | `{ id: string, ts: integer }` | Distributed sync lock (default `""` / `0` = free) |
+| `scenes[]` | object, required `id`, `name` | Plus `ts`, `status`, step/block data |
+| `groups[]` | object, required `id`, `name` | Plus `ts`, `status`, `icon`, `controller_ids[]` |
+| `presets[]` | object | Color presets (best-effort sync only) |
+| `controllers[]` | object, required `id`, `name`, `ip-address` | Controller registry |
+| `last-color` | `$ref defs/$defs/hsvct` | Last color applied |
+
+The item `status` field is `$ref #/$defs/sync_status`:
+`enum ["new", "updated", "active", "deleting", "deleted"]`, default
+`"active"` — absent means active. This enum is the normative delete
+lifecycle (firmware ADR 0002); the webapp's `ITEM_STATUS` in
+`convergence.js` mirrors it exactly.
+
+Sparse-payload writes use ConfigDB selector semantics, which the schema
+permits on array roots:
+
+```text
+"groups[]"            → append items
+"groups[id=X]"        → upsert the item with id X
+"groups[id=X]: []"    → purge the item with id X
+```
+
+Related schema files in the firmware repo: `app-config.cfgdb`
+(controller-local configuration, *not* synchronized), `defs.cfgdb`
+(shared primitives such as `hsvct`), and `jsonrpc.cfgdb` / `params.cfgdb` /
+`value-types.cfgdb` (the JSON-RPC protocol types). Extensions splice their
+own schema fragments into the main schema at build time.
+
 ## Producer-side writes (immediate, best-effort)
 
 `appDataStore.saveGroup` / `saveScene` (and `saveDelete.js` for presets)
